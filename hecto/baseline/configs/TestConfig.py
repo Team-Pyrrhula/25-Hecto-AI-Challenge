@@ -1,0 +1,35 @@
+from ._BaseConfig import BaseConfig
+import pandas as pd
+
+class TestConfig(BaseConfig):
+    def __init__(self,
+                base_path:str = "./",
+                data_path:str = "../data",
+                save_path:str = "../save",
+                train_csv:str = "train.csv",
+                test_csv:str = "test.csv",
+                seed:int = 42,
+                model:str = 'resnet50',
+                class_num:int = 42,
+                resize:int = 224,
+                transform:str = "BaseVal",
+                batch_size:int = 256,
+                logging_per:float = 0.3,
+                num_workers:int = 2
+                ):
+        super().__init__(base_path=base_path,
+                         data_path=data_path,
+                         save_path=save_path,
+                         train_csv=train_csv,
+                         test_csv=test_csv,
+                         seed=seed)
+        
+        # test setting
+        self.model = model
+        self.class_num = class_num
+        
+        self.resize = resize
+        self.transform = transform
+        self.batch_size = batch_size
+        self.logging_iter = int(len(pd.read_csv(self.test_csv)) // self.batch_size * logging_per)
+        self.num_workers = num_workers

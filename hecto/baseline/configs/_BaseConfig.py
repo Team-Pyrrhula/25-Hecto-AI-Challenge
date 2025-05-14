@@ -1,0 +1,65 @@
+import os
+import torch
+import yaml
+
+class BaseConfig:
+    def __init__(self, 
+                base_path:str = "./",
+                data_path:str = "../data",
+                save_path:str = "../save",
+                train_csv:str = "train.csv",
+                test_csv:str = "test.csv",
+                seed:int = 42,
+                ):
+        # base info
+        self.base_path = base_path
+        self.data_path = os.path.join(base_path, data_path)
+        self.save_path = save_path
+
+        self.train_df = os.path.join(self.base_path, train_csv)
+        self.test_df = os.path.join(self.base_path, test_csv)
+
+        self.seed = seed
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    def __config2dict__(self):
+        """_summary_
+        Class to Dict dtype
+        Returns:
+            dict : transform dict by Class value
+        """
+        return {key: value for key, value in self.__dict__.items()}
+
+    def config2yaml(self, yaml_path="config.yaml"):
+        """_summary_
+        Class to YAML file
+        Args:
+            yaml_path (str, optional): path that want save yaml file (default= "config.yaml").
+        """
+        with open(yaml_path, "w") as file:
+            yaml.dump(self.__config2dict__(), file)
+
+    def yaml2config(self, yaml_file: str):
+        """_summary_
+        Load from YAML file
+        Args:
+            yaml_file (str): path of yaml file
+        """
+        with open(yaml_file, "r") as file:
+            config = yaml.safe_load(file)
+        
+        for key, value in config.items():
+            if hasattr(self, key):
+                setattr(self, key, value)
+        
+        # post-processing if needed (e.g., resetting device)
+        self.__post_init__()
+
+    def __post_init__(self):
+        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+    def print_config(self):
+        print("="*50)
+        for idx, (key, value) in enumerate(self.__dict__.items()):
+            print(f"✅ {key} : {value}")
+        print("="*50)
