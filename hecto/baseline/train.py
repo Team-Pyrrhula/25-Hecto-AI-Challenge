@@ -1,0 +1,163 @@
+from utils import train_parser_arguments, seed_fix
+from configs import TrainConfig
+from datasets import TrainDataset
+from models import BaseModel
+
+import pandas as pd
+import sys
+from sklearn.model_selection import train_test_split
+from sklearn.metrics import f1_score, accuracy_score
+from torch.utils.data import DataLoader
+from tqdm import tqdm
+import torch.nn as nn
+import torch.optim as optim
+import torch
+import torch.nn.functional as F
+import os
+
+def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config):
+    print("✅TRAIN RUN !!!")
+
+    epochs = config.epochs
+    best_val_log = {
+        'best_val_f1': 0,
+        'best_val_acc': 0,
+        'bast_val_loss' : sys.maxsize,
+        'best_epoch': 0
+    }
+
+    for epoch in range(epochs):
+        model.train()
+        train_loss = 0.0
+        train_preds = []
+
+        for idx, batch in enumerate(tqdm(train_dataloader, desc=f"Epoch {epoch + 1} / {epochs}", leave=False)):
+            imgs, label = batch['image'].to(config.device), batch['label'].to(config.device)
+
+            optimizer.zero_grad()
+            out = model(imgs)
+            loss = criterion(out, label)
+            loss.backward()
+            optimizer.step()
+
+            train_loss += loss.item()
+            preds = torch.argmax(F.softmax(out, dim=1), dim=1)
+            train_preds.extend(preds.cpu().numpy())
+
+            if (idx+1) % config.logging_iter == 0:
+                print(f"[TRAIN LOSSES] : {train_loss / ((idx+1) * config.batch_size):.4f}")
+
+        best_val_log = do_val(epoch, model, val_dataloader, criterion, config, best_val_log)
+
+    # result print
+    print("="*10 + "RESULT PRINT" + "="*10)
+    print(f"BEST VAL EPOCH : {best_val_log['best_epoch']}")
+    print(f"BEST VAL F1 : {best_val_log['best_val_f1']}")
+    print(f"BEST VAL ACC : {best_val_log['best_val_acc']}")
+    print(f"BEST VAL LOSS : {best_val_log['bast_val_loss']}")
+    print("="*30)
+
+def do_val(epoch, model, val_dataloader, criterion, config, best_val_log):
+    print("✅ VAL RUN !!!")
+    epochs = config.epochs
+    model.eval()
+
+    val_preds = []
+    val_trues = []
+    val_loss = 0
+    with torch.no_grad():   
+        for idx, batch in enumerate(tqdm(val_dataloader, desc=f"Epoch {epoch + 1} / {epochs}", leave=False)):
+            imgs, label = batch['image'].to(config.device), batch['label'].to(config.device)
+
+            out = model(imgs)
+            loss = criterion(out, label)
+
+            val_loss += loss.item()
+            preds = torch.argmax(F.softmax(out, dim=1), dim=1)
+            val_preds.extend(preds.cpu().numpy())
+            val_trues.extend(label.cpu().numpy())
+
+            if (idx+1) % config.val_logging_iter == 0:
+                print(f"[{epoch + 1 } - VAL LOSSES] : {val_loss / ((idx+1) * config.val_batch_size):.4f}")
+
+        # carclate val loss
+        val_f1 = f1_score(val_trues, val_preds, average='macro', zero_division=1)
+        val_acc = accuracy_score(val_trues, val_preds)
+
+        print(f"[{epoch + 1} - VAL F1] : {val_f1:.4f}")
+        print(f"[{epoch + 1} - VAL ACC] : {val_acc:.4f}")
+
+        # save
+        if (val_f1 >= best_val_log['best_val_f1']):
+            save_path = os.path.join(config.save_path, config.time)
+            os.makedirs(save_path)
+            torch.save(model.state_dict(), os.path.join(save_path, f"{epoch+1}_{val_f1:.4f}.pt"))
+            print(f"✔️MODEL SAVE : {save_path}")
+
+            best_val_log['best_val_f1'] = val_f1
+            best_val_log['best_val_acc'] = val_acc
+            best_val_log['best_val_loss'] = val_loss
+            best_val_log['best_epoch'] = epoch + 1
+
+    return (best_val_log)
+
+def train():
+
+    #parser setting
+    args = train_parser_arguments()
+
+    # fix seed
+    seed_fix(args.seed)
+    
+    # train confing setting
+    config = TrainConfig(
+        base_path=args.base_path,
+        data_path=args.data_path,
+        save_path=args.save_path,
+        train_csv=args.train_csv,
+        test_csv=args.test_csv,
+        seed=args.seed,
+        model=args.model,
+        class_num=args.class_num,
+        epochs=args.epochs,
+        lr=args.lr,
+        resize=args.resize,
+        val_per=args.val_per,
+        train_transform=args.transform,
+        val_transform=args.val_transform,
+        batch_size=args.batch_size,
+        val_batch_size=args.val_batch_size,
+        logging_per=args.logging_per,
+        num_workers=args.num_workers,
+        criterion=args.criterion,
+        optimizer=args.optimizer,
+        scheduler=args.scheduler
+    )
+    config.print_config()
+    config.config2yaml()
+
+    # Dataset
+    all_csv = pd.read_csv(config.train_csv)
+
+    # train val split
+    train_df, val_df = train_test_split(all_csv, test_size=config.val_per, random_state=config.seed)
+   
+    traindataset = TrainDataset(config, 'train', train_df)
+    valdataset = TrainDataset(config, 'val', val_df)
+
+    train_dataloader = DataLoader(traindataset, batch_size=config.batch_size)
+    val_dataloader = DataLoader(valdataset, batch_size=config.val_batch_size)
+
+    # model 
+    model = BaseModel(config, pretrain=True).to(config.device)
+
+    # criterion & optimizer & scheduler
+    criterion = getattr(nn, config.criterion)()
+    optimizer = getattr(optim, config.optimizer)(model.parameters(), config.lr)
+    scheduler = getattr(optim.lr_scheduler, config.scheduler)(
+        optimizer,
+        step_size = config.scheduler_step_size,
+        gamma = config.scheduler_gamma
+    )
+    
+    do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config)

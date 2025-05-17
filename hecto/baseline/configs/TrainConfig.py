@@ -14,7 +14,6 @@ class TrainConfig(BaseConfig):
                 epochs:int = 50,
                 lr:float = 0.0001,
                 resize:int = 224,
-                val:bool = True,
                 val_per:float = 0.2,
                 train_transform:str = "BaseTrain",
                 val_transform:str = "BaseVal",
@@ -40,9 +39,9 @@ class TrainConfig(BaseConfig):
         self.epochs = epochs
         self.lr = lr
         self.resize = resize
-        self.val = val
         self.transform = train_transform
         self.val_transform = val_transform
+        self.val_per = val_per
         self.batch_size = batch_size
         self.val_batch_size = val_batch_size
         self.logging_iter = int(len(pd.read_csv(self.train_csv)) * (1 - val_per) // self.batch_size * logging_per)
@@ -52,4 +51,6 @@ class TrainConfig(BaseConfig):
         self.criterion = criterion
         self.optimizer = optimizer
         self.scheduler = scheduler
+        self.scheduler_step_size = 5
+        self.scheduler_gamma = 0.1
 

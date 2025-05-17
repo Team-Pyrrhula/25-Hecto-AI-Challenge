@@ -10,6 +10,7 @@ class TestConfig(BaseConfig):
                 test_csv:str = "test.csv",
                 seed:int = 42,
                 model:str = 'resnet50',
+                model_path:str = "../base.pth",
                 class_num:int = 42,
                 resize:int = 224,
                 transform:str = "BaseVal",
@@ -26,6 +27,7 @@ class TestConfig(BaseConfig):
         
         # test setting
         self.model = model
+        self.model_path = model_path
         self.class_num = class_num
         
         self.resize = resize

@@ -1,6 +1,7 @@
 import os
 import torch
 import yaml
+from datetime import datetime
 
 class BaseConfig:
     def __init__(self, 
@@ -16,11 +17,14 @@ class BaseConfig:
         self.data_path = os.path.join(base_path, data_path)
         self.save_path = save_path
 
-        self.train_df = os.path.join(self.base_path, train_csv)
-        self.test_df = os.path.join(self.base_path, test_csv)
+        self.train_df = os.path.join(self.data_path, train_csv)
+        self.test_df = os.path.join(self.data_path, test_csv)
 
         self.seed = seed
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+        self.now = datetime.now()
+        self.time = self.now.strftime("%Y_%m_%d_%H_%M")
 
     def __config2dict__(self):
         """_summary_
@@ -30,13 +34,17 @@ class BaseConfig:
         """
         return {key: value for key, value in self.__dict__.items()}
 
-    def config2yaml(self, yaml_path="config.yaml"):
+    def config2yaml(self):
         """_summary_
         Class to YAML file
         Args:
             yaml_path (str, optional): path that want save yaml file (default= "config.yaml").
         """
-        with open(yaml_path, "w") as file:
+        save_path = os.path.join(self.save_path, self.time)
+        os.makedirs(save_path, exist_ok=True)
+
+        save_name = os.path.join(save_path, "config.yaml")
+        with open(save_name, "w") as file:
             yaml.dump(self.__config2dict__(), file)
 
     def yaml2config(self, yaml_file: str):
