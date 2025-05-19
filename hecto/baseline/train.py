@@ -92,7 +92,7 @@ def do_val(epoch, model, val_dataloader, criterion, config, best_val_log):
         # save
         if (val_f1 >= best_val_log['best_val_f1']):
             save_path = os.path.join(config.save_path, config.time, 'models')
-            os.makedirs(save_path)
+            os.makedirs(save_path, exist_ok=True)
             torch.save(model.state_dict(), os.path.join(save_path, f"{epoch+1}_{val_f1:.4f}.pt"))
             print(f"✔️MODEL SAVE : {save_path}")
 

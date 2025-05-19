@@ -1,6 +1,6 @@
 from torch.utils.data import Dataset
-import transforms
 from PIL import Image
+import transforms
 import os
 import numpy as np
 
