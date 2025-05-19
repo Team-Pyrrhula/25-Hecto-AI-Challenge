@@ -1,4 +1,4 @@
-from utils import train_parser_arguments, seed_fix
+from utils import train_parser_arguments, seed_fix, make_train_csv
 from configs import TrainConfig
 from datasets import TrainDataset
 from models import BaseModel
@@ -7,6 +7,7 @@ import pandas as pd
 import sys
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import f1_score, accuracy_score
+from sklearn.preprocessing import LabelEncoder
 from torch.utils.data import DataLoader
 from tqdm import tqdm
 import torch.nn as nn
@@ -14,6 +15,7 @@ import torch.optim as optim
 import torch
 import torch.nn.functional as F
 import os
+import pickle
 
 def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config):
     print("✅TRAIN RUN !!!")
@@ -89,7 +91,7 @@ def do_val(epoch, model, val_dataloader, criterion, config, best_val_log):
 
         # save
         if (val_f1 >= best_val_log['best_val_f1']):
-            save_path = os.path.join(config.save_path, config.time)
+            save_path = os.path.join(config.save_path, config.time, 'models')
             os.makedirs(save_path)
             torch.save(model.state_dict(), os.path.join(save_path, f"{epoch+1}_{val_f1:.4f}.pt"))
             print(f"✔️MODEL SAVE : {save_path}")
@@ -136,16 +138,24 @@ def train():
     config.print_config()
     config.config2yaml()
 
-    # Dataset
-    all_csv = pd.read_csv(config.train_csv)
+    # make train_csv
+    all_csv = make_train_csv(config.data_path)
+    print(all_csv)
+
+    # label encoding
+    le = LabelEncoder()
+    all_csv['label'] = le.fit_transform(all_csv['label'])
+    label_encoder_save_path = os.path.join(config.save_path, config.time)
+    with open(os.path.join(label_encoder_save_path, 'le.pkl'), 'wb') as f:
+        pickle.dump(le, f)
 
     # train val split
-    train_df, val_df = train_test_split(all_csv, test_size=config.val_per, random_state=config.seed)
+    train_df, val_df = train_test_split(all_csv, test_size=config.val_per, random_state=config.seed, stratify=all_csv['label'])
    
     traindataset = TrainDataset(config, 'train', train_df)
     valdataset = TrainDataset(config, 'val', val_df)
 
-    train_dataloader = DataLoader(traindataset, batch_size=config.batch_size)
+    train_dataloader = DataLoader(traindataset, batch_size=config.batch_size, shuffle=True)
     val_dataloader = DataLoader(valdataset, batch_size=config.val_batch_size)
 
     # model 
@@ -161,3 +171,7 @@ def train():
     )
     
     do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config)
+
+
+if __name__ == '__main__':
+    train()

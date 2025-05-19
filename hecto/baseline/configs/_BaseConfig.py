@@ -17,8 +17,8 @@ class BaseConfig:
         self.data_path = os.path.join(base_path, data_path)
         self.save_path = save_path
 
-        self.train_df = os.path.join(self.data_path, train_csv)
-        self.test_df = os.path.join(self.data_path, test_csv)
+        self.train_csv = os.path.join(self.data_path, train_csv)
+        self.test_csv = os.path.join(self.data_path, test_csv)
 
         self.seed = seed
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")

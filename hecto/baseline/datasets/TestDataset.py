@@ -1,7 +1,8 @@
 from torch.utils.data import Dataset
 import transforms
-import cv2
+from PIL import Image
 import os
+import numpy as np
 
 class TestDataset(Dataset):
     def __init__(self,
@@ -23,8 +24,8 @@ class TestDataset(Dataset):
         return (len(self.df))
     
     def __getitem__(self, index):
-        img = cv2.imread(os.path.join(self.config.data_path, self.images[index]))
-        img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        img_path = os.path.join(self.config.data_path, self.images[index])
+        img = np.array(Image.open(img_path).convert('RGB'))
 
         if self.transform is not None:
             img = self.transform(img)

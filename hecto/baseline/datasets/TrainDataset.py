@@ -1,7 +1,8 @@
 from torch.utils.data import Dataset
+from PIL import Image
 import transforms
-import cv2
 import os
+import numpy as np
 
 class TrainDataset(Dataset):
     def __init__(self,
@@ -13,8 +14,8 @@ class TrainDataset(Dataset):
         self.config = train_config
         self.df = df
         
-        self.images = self.df['images'].values
-        self.labels = self.df['labes'].values
+        self.images = self.df['img_path'].values
+        self.labels = self.df['label'].values
 
         if mode == 'train':
             self.transform = getattr(transforms, self.config.transform, None)
@@ -22,14 +23,14 @@ class TrainDataset(Dataset):
             self.transform = getattr(transforms, self.config.val_transform, None)
 
         if self.transform is not None:
-            self.transform = self.transform(self.confing)
+            self.transform = self.transform(self.config)
     
     def __len__(self):
         return len(self.df)
     
     def __getitem__(self, index):
-        img = cv2.imread(os.path.join(self.config.data_path, self.images[index]))
-        img = cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+        img_path = os.path.join(self.config.data_path, self.images[index])
+        img = np.array(Image.open(img_path).convert('RGB'))
 
         if self.transform is not None:
             img = self.transform(img)
