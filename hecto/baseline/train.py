@@ -3,7 +3,6 @@ from configs import TrainConfig
 from datasets import TrainDataset
 from models import BaseModel
 
-import pandas as pd
 import sys
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import f1_score, accuracy_score
@@ -136,7 +135,7 @@ def train():
         scheduler=args.scheduler
     )
     config.print_config()
-    config.config2yaml()
+    config.config2yaml('train')
 
     # make train_csv
     all_csv = make_train_csv(config.data_path)

@@ -6,18 +6,18 @@ import numpy as np
 
 class TestDataset(Dataset):
     def __init__(self,
-                 test_confing=None,
+                 test_config=None,
                  df=None,
                  ):
         
-        self.confing = test_confing
+        self.config = test_config
         self.df = df
 
-        self.image = self.df['images'].values
+        self.images = self.df['img_path'].values
 
-        self.transform = getattr(transforms, self.confing.transform, None)
+        self.transform = getattr(transforms, self.config.transform, None)
         if self.transform is not None:
-            self.transform = self.transform(self.confing)
+            self.transform = self.transform(self.config)
 
 
     def __len__(self):

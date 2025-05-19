@@ -8,9 +8,10 @@ class TestConfig(BaseConfig):
                 save_path:str = "../save",
                 train_csv:str = "train.csv",
                 test_csv:str = "test.csv",
+                label_encoder_path:str = 'le.pkl',
                 seed:int = 42,
                 model:str = 'timm/tf_efficientnetv2_s.in21k',
-                model_path:str = "../base.pth",
+                model_path:str = "base.pth",
                 class_num:int = 396,
                 resize:int = 224,
                 transform:str = "BaseVal",
@@ -25,6 +26,8 @@ class TestConfig(BaseConfig):
                          test_csv=test_csv,
                          seed=seed)
         
+        self.label_encoder_path = label_encoder_path
+
         # test setting
         self.model = model
         self.model_path = model_path

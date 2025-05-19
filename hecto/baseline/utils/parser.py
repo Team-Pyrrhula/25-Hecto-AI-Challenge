@@ -50,12 +50,12 @@ def test_parser_arguments():
     parser.add_argument("--save_path", type=str, default="../save")
     parser.add_argument("--train_csv", type=str, default="train.csv")
     parser.add_argument("--test_csv", type=str, default="test.csv")
-
+    parser.add_argument("--label_encoder_path", type=str, default="le.pkl")
     parser.add_argument("--seed", type=int, default=42)
 
     # TEST SETTING
     parser.add_argument("--model", type=str, default='timm/tf_efficientnetv2_s.in21k')
-    parser.add_argument("--model_path", type=str, default="../base.pth")
+    parser.add_argument("--model_path", type=str, default="base.pth")
     parser.add_argument("--class_num", type=int, default=396)
     parser.add_argument("--lr", type=float, default=0.0001)
     parser.add_argument("--resize", type=int, default=224)

@@ -34,7 +34,7 @@ class BaseConfig:
         """
         return {key: value for key, value in self.__dict__.items()}
 
-    def config2yaml(self):
+    def config2yaml(self, mode='train'):
         """_summary_
         Class to YAML file
         Args:
@@ -43,7 +43,7 @@ class BaseConfig:
         save_path = os.path.join(self.save_path, self.time)
         os.makedirs(save_path, exist_ok=True)
 
-        save_name = os.path.join(save_path, "config.yaml")
+        save_name = os.path.join(save_path, f"{mode}_config.yaml")
         with open(save_name, "w") as file:
             yaml.dump(self.__config2dict__(), file)
 
