@@ -15,6 +15,7 @@ import torch
 import torch.nn.functional as F
 import os
 import pickle
+import gc
 
 def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config):
     print("✅TRAIN RUN !!!")
@@ -47,7 +48,8 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
 
             if (idx+1) % config.logging_iter == 0:
                 print(f"[TRAIN LOSSES] : {train_loss / ((idx+1) * config.batch_size):.4f}")
-
+        gc.collect()
+        torch.cuda.empty_cache()  # CUDA 캐시 비우기
         best_val_log = do_val(epoch, model, val_dataloader, criterion, config, best_val_log)
 
     # result print
@@ -99,7 +101,9 @@ def do_val(epoch, model, val_dataloader, criterion, config, best_val_log):
             best_val_log['best_val_acc'] = val_acc
             best_val_log['best_val_loss'] = val_loss
             best_val_log['best_epoch'] = epoch + 1
-
+            
+    gc.collect()
+    torch.cuda.empty_cache()
     return (best_val_log)
 
 def train():
