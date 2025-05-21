@@ -2,6 +2,7 @@ from utils import train_parser_arguments, seed_fix, make_train_csv
 from configs import TrainConfig
 from datasets import TrainDataset
 from models import BaseModel
+import losses
 
 import sys
 from sklearn.model_selection import train_test_split
@@ -165,7 +166,7 @@ def train():
     model = BaseModel(config, pretrain=True).to(config.device)
 
     # criterion & optimizer & scheduler
-    criterion = getattr(nn, config.criterion)()
+    criterion = getattr(losses, config.criterion)()
     optimizer = getattr(optim, config.optimizer)(model.parameters(), config.lr)
     scheduler = getattr(optim.lr_scheduler, config.scheduler)(
         optimizer,
