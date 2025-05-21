@@ -17,6 +17,7 @@ import torch.nn.functional as F
 import os
 import pickle
 import gc
+from collections import Counter
 
 def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config):
     print("✅TRAIN RUN !!!")
@@ -162,11 +163,9 @@ def train():
 
     # weight sampler
     if config.weight_sampler:
-        class_distributions = dict(all_csv['label'].value_counts())
-        weights = [1.0 / class_distributions[label] for label in all_csv['label'].unique()]
-
-        weights = torch.DoubleTensor(weights)
-        sampler = WeightedRandomSampler(weights, num_samples=len(weights) * 100, replacement=True)
+        label_counts = Counter(train_df['label'])
+        weights = [1/label_counts[label] for label in train_df['label']]
+        sampler = WeightedRandomSampler(weights, num_samples=len(weights), replacement=True)
 
         train_dataloader = DataLoader(traindataset, batch_size=config.batch_size, sampler=sampler)
     else:
