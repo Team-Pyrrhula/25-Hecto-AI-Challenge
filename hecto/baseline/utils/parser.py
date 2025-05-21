@@ -32,6 +32,7 @@ def train_parser_arguments():
     parser.add_argument("--criterion", type=str, default="CrossEntropyLoss")
     parser.add_argument("--optimizer", type=str, default="Adam")
     parser.add_argument("--scheduler", type=str, default="StepLR")
+    parser.add_argument("--weight_sampler", type=int, default=0)
 
     args = parser.parse_args()
     return (args)

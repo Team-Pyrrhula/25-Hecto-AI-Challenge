@@ -8,7 +8,7 @@ import sys
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import f1_score, accuracy_score
 from sklearn.preprocessing import LabelEncoder
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader,  WeightedRandomSampler
 from tqdm import tqdm
 import torch.nn as nn
 import torch.optim as optim
@@ -137,7 +137,8 @@ def train():
         num_workers=args.num_workers,
         criterion=args.criterion,
         optimizer=args.optimizer,
-        scheduler=args.scheduler
+        scheduler=args.scheduler,
+        weight_sampler=bool(args.weight_sampler)
     )
     config.print_config()
     config.config2yaml('train')
@@ -153,13 +154,23 @@ def train():
     with open(os.path.join(label_encoder_save_path, 'le.pkl'), 'wb') as f:
         pickle.dump(le, f)
 
+
     # train val split
     train_df, val_df = train_test_split(all_csv, test_size=config.val_per, random_state=config.seed, stratify=all_csv['label'])
-   
     traindataset = TrainDataset(config, 'train', train_df)
     valdataset = TrainDataset(config, 'val', val_df)
 
-    train_dataloader = DataLoader(traindataset, batch_size=config.batch_size, shuffle=True)
+    # weight sampler
+    if config.weight_sampler:
+        class_distributions = dict(all_csv['label'].value_counts())
+        weights = [1.0 / class_distributions[label] for label in all_csv['label'].unique()]
+
+        weights = torch.DoubleTensor(weights)
+        sampler = WeightedRandomSampler(weights, num_samples=len(weights) * 100, replacement=True)
+
+        train_dataloader = DataLoader(traindataset, batch_size=config.batch_size, sampler=sampler)
+    else:
+        train_dataloader = DataLoader(traindataset, batch_size=config.batch_size, shuffle=True)
     val_dataloader = DataLoader(valdataset, batch_size=config.val_batch_size)
 
     # model 

@@ -24,6 +24,7 @@ class TrainConfig(BaseConfig):
                 criterion:str = "CrossEntropyLoss",
                 optimizer:str = 'Adam',
                 scheduler:str = 'StepLR',
+                weight_sampler:bool = False,
                 ):
         super().__init__(base_path=base_path,
                          data_path=data_path,
@@ -53,4 +54,6 @@ class TrainConfig(BaseConfig):
         self.scheduler = scheduler
         self.scheduler_step_size = 5
         self.scheduler_gamma = 0.1
+
+        self.weight_sampler = weight_sampler
 
