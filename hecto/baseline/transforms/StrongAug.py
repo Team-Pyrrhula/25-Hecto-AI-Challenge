@@ -38,7 +38,7 @@ class StrongAug(BaseTrain):
                 ], p=self.aug_prob * 0.4),
                 A.Affine(scale=(0.8, 1.2), translate_percent=(-0.2, 0.2), rotate=(-30, 30), p=self.aug_prob),
                 A.OneOf([
-                    A.CoarseDropout(max_holes=8, max_height=8, max_width=8, p=1.0),
+                    A.CoarseDropout(num_holes_range=(3, 6), hole_height_range=(0.1, 0.3), hole_width_range=(0.1, 0.3), fill_value=0, p=1.0),
                     A.GridDistortion(p=1.0),
                     A.ElasticTransform(p=1.0),
                 ], p=self.aug_prob * 0.3),
