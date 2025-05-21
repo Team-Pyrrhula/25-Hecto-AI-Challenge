@@ -1,0 +1,1 @@
+- 새로운 transformation 또는 augmentation 방식을 추가하고 싶다면, 현재 디렉토리 아래에 `.py` 파일을 생성하고, 파일 내부에 함수를 구현할 것

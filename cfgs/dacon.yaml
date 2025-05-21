@@ -1,0 +1,31 @@
+data:
+  root_dir: './data'
+  tr_dir: 'train'
+  tt_dir: 'test'
+
+augmentation:
+  module_name: 'dacon'
+  function_name: 'resize_and_normalize'
+
+dataset:
+  module_name: 'dacon'
+  cls_name: 'CustomImgDataset'
+  val_ratio: 0.2
+
+dataloader:
+  batch_size: 64
+
+model:
+  module_name: 'dacon'
+  cls_name: 'BaseModel'
+
+loss:
+  name: 'CrossEntropyLoss'
+
+optim:
+  name: 'Adam'
+  lr: 1e-4
+
+etc:
+  seed: 42
+  epochs: 10
