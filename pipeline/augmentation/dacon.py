@@ -1,12 +1,14 @@
+# torchvision
 import torchvision.transforms as transforms
 
 
-def resize_and_normalize():
+def resize_and_normalize(img_h: int, img_w: int, \
+                         norm_mean: list, norm_std: list) -> transforms.Compose:
     return transforms.Compose([
-        transforms.Resize((224, 224)),
+        transforms.Resize((img_h, img_w)),
         transforms.ToTensor(),
         transforms.Normalize(
-            mean=[0.485, 0.456, 0.406],
-            std=[0.229, 0.224, 0.225]
+            mean=norm_mean,
+            std=norm_std
         )
     ])

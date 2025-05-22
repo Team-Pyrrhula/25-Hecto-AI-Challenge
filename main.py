@@ -29,7 +29,7 @@ def main():
     seed_everything(cfg['etc']['seed'])
 
     # 파이프라인 생성
-    pipeline = CustomPipeline(cfg)
+    pipeline = CustomPipeline(cfg, args.cfg_path.split('/')[-1])
 
     # 파이프라인 실행
     pipeline.run()
