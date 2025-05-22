@@ -10,23 +10,23 @@ from sklearn.metrics import f1_score, accuracy_score
 from sklearn.preprocessing import LabelEncoder
 from torch.utils.data import DataLoader,  WeightedRandomSampler
 from tqdm import tqdm
-import torch.nn as nn
 import torch.optim as optim
 import torch
 import torch.nn.functional as F
 import os
 import pickle
 import gc
+import wandb
 from collections import Counter
 
-def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config):
+def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, wandb):
     print("✅TRAIN RUN !!!")
 
     epochs = config.epochs
     best_val_log = {
         'best_val_f1': 0,
         'best_val_acc': 0,
-        'bast_val_loss' : sys.maxsize,
+        'best_val_loss' : sys.maxsize,
         'best_epoch': 0
     }
 
@@ -52,7 +52,23 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
                 print(f"[TRAIN LOSSES] : {train_loss / ((idx+1) * config.batch_size):.4f}")
         gc.collect()
         torch.cuda.empty_cache()  # CUDA 캐시 비우기
-        best_val_log = do_val(epoch, model, val_dataloader, criterion, config, best_val_log)
+        print(f"[TOTAL TRAIN LOSS] : {train_loss:.4f}")
+
+        best_val_log, epoch_log = do_val(epoch, model, val_dataloader, val_criterion, config, best_val_log, wandb)
+        if config.wandb:
+            wandb.log({
+                'Train Epoch Loss AVG' : train_loss / (len(train_dataloader) * config.batch_size),
+                'Train Epoch Loss' : train_loss,
+                'Val Epoch Loss' : epoch_log['val_loss'],
+                'Val Epoch Loss AVG' : epoch_log['val_loss'] / (len(val_dataloader) * config.val_batch_size),
+                'Val F1' : epoch_log['f1'],
+                'Val Acc' : epoch_log['acc'],
+            })
+        
+        scheduler.step()
+        # 현재 learning rate 확인
+        print(f"Epoch {epoch+1}, Learning Rate: {scheduler.get_last_lr()[0]}")
+
 
     # result print
     print("="*10 + "RESULT PRINT" + "="*10)
@@ -62,7 +78,7 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
     print(f"BEST VAL LOSS : {best_val_log['bast_val_loss']}")
     print("="*30)
 
-def do_val(epoch, model, val_dataloader, criterion, config, best_val_log):
+def do_val(epoch, model, val_dataloader, val_criterion, config, best_val_log, wandb):
     print("✅ VAL RUN !!!")
     epochs = config.epochs
     model.eval()
@@ -75,15 +91,13 @@ def do_val(epoch, model, val_dataloader, criterion, config, best_val_log):
             imgs, label = batch['image'].to(config.device), batch['label'].to(config.device)
 
             out = model(imgs)
-            loss = criterion(out, label)
+            loss = val_criterion(out, label)
 
             val_loss += loss.item()
             preds = torch.argmax(F.softmax(out, dim=1), dim=1)
             val_preds.extend(preds.cpu().numpy())
             val_trues.extend(label.cpu().numpy())
 
-            if (idx+1) % config.val_logging_iter == 0:
-                print(f"[{epoch + 1 } - VAL LOSSES] : {val_loss / ((idx+1) * config.val_batch_size):.4f}")
 
         # carclate val loss
         val_f1 = f1_score(val_trues, val_preds, average='macro', zero_division=1)
@@ -91,22 +105,30 @@ def do_val(epoch, model, val_dataloader, criterion, config, best_val_log):
 
         print(f"[{epoch + 1} - VAL F1] : {val_f1:.4f}")
         print(f"[{epoch + 1} - VAL ACC] : {val_acc:.4f}")
+        print(f"[{epoch + 1} - VAL LOSS] : {val_loss:.4f}")
+        print(f"[{epoch + 1} - MEAN VAL LOSS] : {val_loss / (len(val_dataloader) * config.val_batch_size):.4f}")
 
         # save
-        if (val_f1 >= best_val_log['best_val_f1']):
+        if (val_loss <= best_val_log['best_val_loss']):
             save_path = os.path.join(config.save_path, config.time, 'models')
             os.makedirs(save_path, exist_ok=True)
-            torch.save(model.state_dict(), os.path.join(save_path, f"{epoch+1}_{val_f1:.4f}.pt"))
+            torch.save(model.state_dict(), os.path.join(save_path, f"{epoch+1}_{val_loss:.4f}.pt"))
             print(f"✔️MODEL SAVE : {save_path}")
 
             best_val_log['best_val_f1'] = val_f1
             best_val_log['best_val_acc'] = val_acc
             best_val_log['best_val_loss'] = val_loss
             best_val_log['best_epoch'] = epoch + 1
+
+        epoch_log = {
+            'val_loss': val_loss,
+            'f1' : val_f1,
+            'acc' : val_acc
+        }
             
     gc.collect()
     torch.cuda.empty_cache()
-    return (best_val_log)
+    return (best_val_log, epoch_log)
 
 def train():
 
@@ -139,10 +161,21 @@ def train():
         criterion=args.criterion,
         optimizer=args.optimizer,
         scheduler=args.scheduler,
-        weight_sampler=bool(args.weight_sampler)
+        weight_sampler=bool(args.weight_sampler),
+        wandb=args.wandb
     )
+
     config.print_config()
     config.config2yaml('train')
+
+    # wandb
+    if config.wandb:
+        run_name = f'{config.model}_{config.time}'
+        wandb_config = {key: value for key, value in config.__dict__.items() if not key.startswith('_')}
+
+        wandb.init(project="hecto", name=run_name, config=wandb_config)
+
+
 
     # make train_csv
     all_csv = make_train_csv(config.data_path)
@@ -177,6 +210,7 @@ def train():
 
     # criterion & optimizer & scheduler
     criterion = getattr(losses, config.criterion)()
+    val_criterion = getattr(losses, "CrossEntropyLoss")()
     optimizer = getattr(optim, config.optimizer)(model.parameters(), config.lr)
     scheduler = getattr(optim.lr_scheduler, config.scheduler)(
         optimizer,
@@ -184,8 +218,9 @@ def train():
         gamma = config.scheduler_gamma
     )
     
-    do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config)
-
+    do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, wandb)
+    if config.wandb:
+        wandb.finish()
 
 if __name__ == '__main__':
     train()

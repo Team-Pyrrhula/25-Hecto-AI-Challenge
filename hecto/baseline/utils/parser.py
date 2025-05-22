@@ -7,6 +7,9 @@ def train_parser_arguments():
 
     parser = argparse.ArgumentParser(description="✅Train & Val Parser")
 
+    # WANDB SETTING
+    parser.add_argument("--wandb", action='store_true')
+
     # BASE SETTING
     parser.add_argument("--base_path", type=str, default='./')
     parser.add_argument("--data_path", type=str, default="../data")
