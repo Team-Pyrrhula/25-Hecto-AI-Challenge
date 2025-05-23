@@ -1,6 +1,6 @@
 augmentation:
-  module_name: 'albumentations_based'
-  function_name: 'my_aug_v3'
+  module_name: 'longestmaxsize'
+  cls_name: 'LongestMaxSize'
   hparams:
     max_size: 224
     p: 0.5

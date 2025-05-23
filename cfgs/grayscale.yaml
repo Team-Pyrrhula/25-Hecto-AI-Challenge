@@ -1,6 +1,6 @@
 augmentation:
-  module_name: 'torchvision_based'
-  function_name: 'my_aug_v1'
+  module_name: 'grayscale'
+  cls_name: 'GrayscaleAndNormalize'
   hparams:
     img_h: 224
     img_w: 224
@@ -40,7 +40,7 @@ etc:
   seed: 42
   epochs: 40
   val_ratio: 0.2
-  logging: True
+  logging: False
   saving: True
   save_dir: './weights'
   inference: False

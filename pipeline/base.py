@@ -50,9 +50,9 @@ class CustomPipeline:
         print("[Step 0] Augmentation 방식을 정의합니다...")
         aug_obj = load_object(
             load_module('augmentation', self.aug_cfg['module_name']),
-            self.aug_cfg['function_name'],
+            self.aug_cfg['cls_name'],
         )(**self.aug_cfg['hparams'])
-        print(f">> current augmentation: {self.aug_cfg['function_name']}")
+        print(f">> current augmentation: {self.aug_cfg['cls_name']}")
         ########## step 0: augmentation 정의 ##########
 
 
@@ -76,14 +76,14 @@ class CustomPipeline:
             )
 
             tr_dataset = Subset(
-                dataset_obj(tr_dir, aug_obj), tr_idx
+                dataset_obj(tr_dir, aug_obj.train_aug()), tr_idx
                 )
             val_dataset = Subset(
-                dataset_obj(tr_dir, aug_obj), val_idx
+                dataset_obj(tr_dir, aug_obj.validation_aug()), val_idx
                 )
             print(f">> count of train/val imgs: {len(tr_idx)}/{len(val_idx)}")
         else:
-            tr_dataset = dataset_obj(tr_dir, aug_obj)
+            tr_dataset = dataset_obj(tr_dir, aug_obj.train_aug())
             print(f">> count of train imgs: {len(targets)}")
         ########## step 1: dataset 정의 ##########
 
