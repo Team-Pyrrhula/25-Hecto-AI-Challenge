@@ -24,9 +24,13 @@ def split_cfg(cfg: dict) -> tuple:
         cfg (dict): 설정 데이터
 
     Returns:
-        tuple: (augmentation, dataset, dataloader, model, loss, optim, etc)
+        tuple: (
+        augmentation, dataset, dataloader, model, loss, optim,
+        train, validation, inference, metric, log, save, etc
+        )
     """
     return (
-        cfg['augmentation'], cfg['dataset'], cfg['dataloader'],
-        cfg['model'], cfg['loss'], cfg['optim'], cfg['etc']
-        )
+        cfg['augmentation'], cfg['dataset'], cfg['dataloader'], cfg['model'],
+        cfg['loss'], cfg['optim'], cfg['train'], cfg['validation'], cfg['inference'],
+        cfg['metric'], cfg['log'], cfg['save'], cfg['etc']
+    )

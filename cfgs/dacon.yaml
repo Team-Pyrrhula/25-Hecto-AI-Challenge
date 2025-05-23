@@ -32,14 +32,36 @@ optim:
   hparams:
     lr: 0.0001
 
+train:
+  flag: True
+  hparams:
+
+validation:
+  flag: True
+  hparams:
+    val_ratio: 0.2
+
+inference:
+  flag: True
+
 metric:
   ...
+
+scheduler:
+  ...
+
+log:
+  flag: False
+  wandb_info:
+    entity: 'nstalways'
+    project: '25-Hecto-AI-Challenge'
+    dir: '../wandb'
+
+save:
+  flag: True
+  model_dir: './weights'
+  submission_dir: './submissions'
 
 etc:
   seed: 42
   epochs: 1
-  val_ratio: 0.2
-  logging: False
-  saving: True
-  save_dir: './weights'
-  inference: False

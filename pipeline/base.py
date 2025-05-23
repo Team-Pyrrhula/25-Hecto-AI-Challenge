@@ -13,6 +13,7 @@ from torch.utils.data import DataLoader, Subset
 from torch import nn, optim
 
 import numpy as np
+import pandas as pd
 
 import wandb
 
@@ -26,21 +27,20 @@ from pipeline.utils.device import get_udevice
 
 class CustomPipeline:
     def __init__(self, cfg: dict, pipe_name: str):
-        self.aug_cfg, self.dataset_cfg, \
-            self.dataloader_cfg, self.model_cfg, self.loss_cfg, \
-                self.optim_cfg, self.etc_cfg = split_cfg(cfg)
-        
+        self.aug_cfg, self.dataset_cfg, self.dataloader_cfg, \
+            self.model_cfg, self.loss_cfg, self.optim_cfg, \
+            self.train_cfg, self.validation_cfg, self.inference_cfg, \
+            self.metric_cfg, self.log_cfg, self.save_cfg, self.etc_cfg = split_cfg(cfg)
+
         self.device = get_udevice()
         self.pipe_name = f'{datetime.now().strftime("%Y%m%d%H%M%S")}_{pipe_name}'
 
         # wandb init
-        if self.etc_cfg['logging'] == True:
+        if self.log_cfg['flag'] == True:
             self.wandb_run = wandb.init(
-                entity='nstalways',
-                project='25-Hecto-AI-Challenge',
-                dir='../wandb',
                 name=self.pipe_name,
                 config=cfg,
+                **self.log_cfg['wandb_info']
             )
         
         print('Pipeline을 생성합니다...')
@@ -48,7 +48,7 @@ class CustomPipeline:
         
         ########## step 0: augmentation 정의 ##########
         print("[Step 0] Augmentation 방식을 정의합니다...")
-        aug_obj = load_object(
+        self.aug_obj = load_object(
             load_module('augmentation', self.aug_cfg['module_name']),
             self.aug_cfg['cls_name'],
         )(**self.aug_cfg['hparams'])
@@ -58,32 +58,32 @@ class CustomPipeline:
 
         ########## step 1: dataset 정의 ##########
         print("[Step 1] Dataset을 정의합니다...")
-        dataset_obj = load_object(
+        self.dataset_obj = load_object(
             load_module('dataset', self.dataset_cfg['module_name']),
             self.dataset_cfg['cls_name'],
         )
         print(f">> current dataset: {self.dataset_cfg['cls_name']}")
 
         tr_dir = os.path.join(self.dataset_cfg['hparams']['root_dir'], 'train')
-        full_dataset = dataset_obj(tr_dir, None)
+        full_dataset = self.dataset_obj(tr_dir, None)
         targets = [label for _, label in full_dataset.samples]
         self.cls_names = full_dataset.classes
 
-        if self.etc_cfg['val_ratio'] > 0.0:
+        if self.validation_cfg['flag'] == True:
             tr_idx, val_idx = train_test_split(
-                range(len(targets)), test_size=self.etc_cfg['val_ratio'], 
+                range(len(targets)), test_size=self.validation_cfg['hparams']['val_ratio'], 
                 stratify=targets, random_state=self.etc_cfg['seed'], 
             )
 
             tr_dataset = Subset(
-                dataset_obj(tr_dir, aug_obj.train_aug()), tr_idx
+                self.dataset_obj(tr_dir, self.aug_obj.train_aug()), tr_idx
                 )
             val_dataset = Subset(
-                dataset_obj(tr_dir, aug_obj.validation_aug()), val_idx
+                self.dataset_obj(tr_dir, self.aug_obj.validation_aug()), val_idx
                 )
             print(f">> count of train/val imgs: {len(tr_idx)}/{len(val_idx)}")
         else:
-            tr_dataset = dataset_obj(tr_dir, aug_obj.train_aug())
+            tr_dataset = self.dataset_obj(tr_dir, self.aug_obj.train_aug())
             print(f">> count of train imgs: {len(targets)}")
         ########## step 1: dataset 정의 ##########
 
@@ -93,7 +93,7 @@ class CustomPipeline:
         self.tr_loader = DataLoader(
             tr_dataset, self.dataloader_cfg['hparams']['batch_size'], shuffle=True,
             )
-        if self.etc_cfg['val_ratio'] > 0.0:
+        if self.validation_cfg['flag'] == True:
             self.val_loader = DataLoader(
                 val_dataset, self.dataloader_cfg['hparams']['batch_size'], shuffle=False,
             )
@@ -134,7 +134,6 @@ class CustomPipeline:
             torch.tensor(preds) == torch.tensor(targets)
             ).sum().item() / len(targets)
 
-    # TODO: y_pred 값의 합이 1이 아니라는 경고가 계속해서 발생함 >> 문제 확인하기
     def cal_logloss(self, pred_probs, targets):
         return log_loss(
             targets, pred_probs, labels=list(range(len(self.cls_names)))
@@ -174,7 +173,7 @@ class CustomPipeline:
         tr_acc = self.cal_accuracy(all_preds, all_targets)
         tr_logloss = self.cal_logloss(all_probs, all_labels)
 
-        if self.etc_cfg['logging']:
+        if self.log_cfg['flag'] == True:
             self.wandb_run.log({
                 f"Train/{self.loss_cfg['cls_name']}": avg_tr_loss,
                 "Train/Accuracy": tr_acc,
@@ -214,7 +213,7 @@ class CustomPipeline:
         val_acc = self.cal_accuracy(all_preds, all_targets)
         val_logloss = self.cal_logloss(all_probs, all_labels)
 
-        if self.etc_cfg['logging']:
+        if self.log_cfg['flag'] == True:
             self.wandb_run.log({
                 f"Validation/{self.loss_cfg['cls_name']}": avg_val_loss,
                 "Validation/Accuracy": val_acc,
@@ -223,31 +222,95 @@ class CustomPipeline:
 
         return avg_val_loss, val_acc, val_logloss
 
+    # TODO: 추론 과정 출력하기
+    def inference(self, ):
+        print("<<< Inference >>>")
+
+        # dataloader 생성
+        tt_dir = os.path.join(self.dataset_cfg['hparams']['root_dir'], 'test')
+        tt_dataset = self.dataset_obj(
+            tt_dir, transform=self.aug_obj.test_aug(), is_test=True
+        )
+        tt_loader = DataLoader(
+            tt_dataset, batch_size=self.dataloader_cfg['hparams']['batch_size'],
+            shuffle=False
+            )
+
+        # model 로드
+        model = load_object(
+            load_module('model', self.model_cfg['module_name']),
+            self.model_cfg['cls_name']
+        )(**self.model_cfg['hparams'])
+        model.load_state_dict(torch.load(
+            os.path.join(self.save_cfg['model_dir'], self.pipe_name) + '.pth',
+            map_location=self.device
+            ))
+        model.to(self.device)
+
+        # 추론
+        model.eval()
+        results = []
+
+        with torch.no_grad():
+            for imgs in tt_loader:
+                imgs = imgs.to(self.device)
+                outputs = model(imgs)
+                probs = F.softmax(outputs, dim=1)
+
+                for prob in probs.cpu():
+                    result = {
+                        self.cls_names[i]: prob[i].item() for i in range(len(self.cls_names))
+                    }
+                    results.append(result)
+        
+        pred = pd.DataFrame(results)
+
+        # submission file 생성
+        submission = pd.read_csv(
+            os.path.join(self.dataset_cfg['hparams']['root_dir'], 'sample_submission.csv'),
+            encoding='utf-8-sig'
+        )
+
+        cls_columns = submission.columns[1:]
+        pred = pred[cls_columns]
+
+        submission[cls_columns] = pred.values
+        submission.to_csv(
+            os.path.join(self.save_cfg['submission_dir'], self.pipe_name) + '.csv',
+            index=False, encoding='utf-8-sig'
+            )
+
     def run(self, ):
         """파이프라인 실행 함수"""
         best_logloss = float('inf')
 
         # 학습/검증
+        print("<<< Training >>>")
         for epoch in range(self.etc_cfg['epochs']):
             avg_tr_loss, tr_acc, tr_logloss = self.train(epoch)
             print(f"Train {self.loss_cfg['cls_name']}: {avg_tr_loss:.4f} || Train Accuracy: {tr_acc:.4f}% || Train LogLoss: {tr_logloss:.4f}")
 
-            if self.etc_cfg['val_ratio'] > 0.0:
+            if self.validation_cfg['flag'] == True:
                 avg_val_loss, val_acc, val_logloss = self.validation(epoch)
                 print(f"Validation {self.loss_cfg['cls_name']}: {avg_val_loss:.4f} || Validation Accuracy : {val_acc:.4f}% || Validation LogLoss: {val_logloss:.4f}")
             
-            if self.etc_cfg['saving']:
-                if self.etc_cfg['val_ratio'] > 0.0:
+            if self.save_cfg['flag'] == True:
+                if self.validation_cfg['flag'] == True:
                     if val_logloss < best_logloss:
                         best_logloss = val_logloss
                         torch.save(
-                            self.model.state_dict(), f"{self.etc_cfg['save_dir']}/{self.pipe_name}.pth"
+                            self.model.state_dict(), f"{self.save_cfg['model_dir']}/{self.pipe_name}.pth"
                             )
                         print(f"Best model saved at epoch {epoch + 1} (logloss: {val_logloss:.4f})")
         
                 else:
                     if epoch + 1 == self.etc_cfg['epochs']:
                         torch.save(
-                            self.model.state_dict(), f"{self.etc_cfg['save_dir']}/{self.pipe_name}.pth"
+                            self.model.state_dict(), f"{self.save_cfg['model_dir']}/{self.pipe_name}.pth"
                             )
                         print(f"Fully trained model saved at epoch {epoch + 1}")
+
+        # 추론
+        if self.inference_cfg['flag'] == True:
+            self.inference()
+            
