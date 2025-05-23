@@ -1,5 +1,11 @@
 # data
 data
 
+# weights
+weights
+
 # pycache
 __pycache__
+
+# nohup
+nohup.out

@@ -3,9 +3,7 @@ import argparse
 
 # custom modules
 from pipeline.base import CustomPipeline
-
 from pipeline.utils.cfg import load_cfg
-from pipeline.utils.seed import seed_everything
 
 
 ### set argparser ###
@@ -25,11 +23,10 @@ def main():
     # 사용자가 정의한 설정 파일을 불러옴
     cfg = load_cfg(args.cfg_path)
 
-    # 시드 설정
-    seed_everything(cfg['etc']['seed'])
-
     # 파이프라인 생성
-    pipeline = CustomPipeline(cfg, args.cfg_path.split('/')[-1])
+    pipeline = CustomPipeline(
+        cfg, args.cfg_path.split('/')[-1].split('.')[0]
+        )
 
     # 파이프라인 실행
     pipeline.run()

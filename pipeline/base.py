@@ -18,12 +18,12 @@ import wandb
 
 # custom modules
 from pipeline.utils.cfg import split_cfg
+from pipeline.utils.seed import seed_everything
 from pipeline.utils.module import load_module
 from pipeline.utils.object import load_object
 from pipeline.utils.device import get_udevice
 
 
-# TODO: 코드 다듬기 등
 class CustomPipeline:
     def __init__(self, cfg: dict, pipe_name: str):
         self.aug_cfg, self.dataset_cfg, \
@@ -44,8 +44,8 @@ class CustomPipeline:
             )
         
         print('Pipeline을 생성합니다...')
+        seed_everything(self.etc_cfg['seed'])
         
-        # TODO: train/val 따로 적용할 경우 수정 필요
         ########## step 0: augmentation 정의 ##########
         print("[Step 0] Augmentation 방식을 정의합니다...")
         aug_obj = load_object(
@@ -55,7 +55,7 @@ class CustomPipeline:
         print(f">> current augmentation: {self.aug_cfg['function_name']}")
         ########## step 0: augmentation 정의 ##########
 
-        # TODO: 수정(해야할수도)
+
         ########## step 1: dataset 정의 ##########
         print("[Step 1] Dataset을 정의합니다...")
         dataset_obj = load_object(
@@ -87,7 +87,7 @@ class CustomPipeline:
             print(f">> count of train imgs: {len(targets)}")
         ########## step 1: dataset 정의 ##########
 
-        # TODO: custom dataloader가 필요한 경우 수정 (e.g., batch sampler 사용 등)
+
         ########## step 2. dataloader 정의 ##########
         print("[Step 2] Dataloader를 정의합니다...")
         self.tr_loader = DataLoader(
@@ -100,7 +100,7 @@ class CustomPipeline:
         print(f">> current dataloader: default dataloader")
         ########## step 2. dataloader 정의 ##########
 
-        # TODO: timm, hf와 같은 라이브러리 사용시 정상 동작하는지 확인할 것
+
         ########## step 3. model 정의 ##########
         print("[Step 3] Model을 정의합니다...")
         self.model = load_object(
@@ -110,12 +110,13 @@ class CustomPipeline:
         print(f">> current model: {self.model_cfg['cls_name']}")
         ########## step 3. model 정의 ##########
 
-        # TODO: 다른 프레임워크의 loss function 사용 시 수정하기
+
         ########## step 4. loss function 정의 ##########
         print("[Step 4] Loss function을 정의합니다...")
         self.criterion = load_object(nn, self.loss_cfg['cls_name'])()
         print(f">> current loss function: {self.loss_cfg['cls_name']}")
         ########## step 4. loss function 정의 ##########
+
 
         ########## step 5. optimizer 정의 ##########
         print("[Step 5] optimizer를 정의합니다...")
@@ -133,12 +134,12 @@ class CustomPipeline:
             torch.tensor(preds) == torch.tensor(targets)
             ).sum().item() / len(targets)
 
+    # TODO: y_pred 값의 합이 1이 아니라는 경고가 계속해서 발생함 >> 문제 확인하기
     def cal_logloss(self, pred_probs, targets):
         return log_loss(
             targets, pred_probs, labels=list(range(len(self.cls_names)))
         )
 
-    # TODO: metric cfg에 따라 자동 적용되도록 수정
     def train(self, epoch):
         self.model.train()
         tr_loss = 0.0
@@ -182,7 +183,6 @@ class CustomPipeline:
 
         return avg_tr_loss, tr_acc, tr_logloss
 
-    # TODO: metric cfg에 따라 자동 적용되도록 수정
     def validation(self, epoch):
         self.model.eval()
         val_loss = 0.0
@@ -223,13 +223,11 @@ class CustomPipeline:
 
         return avg_val_loss, val_acc, val_logloss
 
-    def inference(self, ):
-        pass
-
     def run(self, ):
         """파이프라인 실행 함수"""
         best_logloss = float('inf')
 
+        # 학습/검증
         for epoch in range(self.etc_cfg['epochs']):
             avg_tr_loss, tr_acc, tr_logloss = self.train(epoch)
             print(f"Train {self.loss_cfg['cls_name']}: {avg_tr_loss:.4f} || Train Accuracy: {tr_acc:.4f}% || Train LogLoss: {tr_logloss:.4f}")
@@ -242,10 +240,14 @@ class CustomPipeline:
                 if self.etc_cfg['val_ratio'] > 0.0:
                     if val_logloss < best_logloss:
                         best_logloss = val_logloss
-                        torch.save(self.model.state_dict(), f'../model/{self.pipe_name}.pth') # TODO: 모델 디렉토리 설정
+                        torch.save(
+                            self.model.state_dict(), f"{self.etc_cfg['save_dir']}/{self.pipe_name}.pth"
+                            )
                         print(f"Best model saved at epoch {epoch + 1} (logloss: {val_logloss:.4f})")
         
                 else:
                     if epoch + 1 == self.etc_cfg['epochs']:
-                        torch.save(self.model.state_dict(), f'../model/{self.pipe_name}.pth') # TODO: 모델 디렉토리 설정
+                        torch.save(
+                            self.model.state_dict(), f"{self.etc_cfg['save_dir']}/{self.pipe_name}.pth"
+                            )
                         print(f"Fully trained model saved at epoch {epoch + 1}")

@@ -39,6 +39,7 @@ etc:
   seed: 42
   epochs: 1
   val_ratio: 0.2
-  logging: True
-  saving: False
+  logging: False
+  saving: True
+  save_dir: './weights'
   inference: False
