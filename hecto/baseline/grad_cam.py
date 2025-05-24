@@ -1,7 +1,8 @@
-from utils import seed_fix, train_parser_arguments, make_train_csv, GradCAM
+from utils import seed_fix, train_parser_arguments, make_train_csv
 from models import BaseModel
 from configs import TrainConfig
 from datasets import TrainDataset
+from utils import BatchGradCAM, GradCAM  # 위에서 만든 배치 GradCAM import
 
 from torch.utils.data import DataLoader
 from sklearn.preprocessing import LabelEncoder
@@ -13,11 +14,144 @@ import torch
 import matplotlib.pyplot as plt
 from tqdm import tqdm
 
+
 import matplotlib.pyplot as plt
 plt.rcParams['font.family'] = ['Malgun Gothic', 'sans-serif']
 plt.rcParams['axes.unicode_minus'] = False
 
-def run_gradcam(model_path):
+def run_gradcam_batch(model_path):
+    """배치 처리를 사용한 GradCAM 실행"""
+    args = train_parser_arguments()
+    seed_fix(args.seed)
+
+    all_csv = make_train_csv(args.data_path)
+
+    config = TrainConfig(
+        base_path=args.base_path,
+        data_path=args.data_path,
+        save_path=args.save_path,
+        train_csv=args.train_csv,
+        test_csv=args.test_csv,
+        seed=args.seed,
+        model=args.model,
+        class_num=args.class_num,
+        epochs=args.epochs,
+        lr=args.lr,
+        resize=args.resize,
+        val_per=args.val_per,
+        train_transform=args.transform,
+        val_transform=args.val_transform,
+        batch_size=args.batch_size,  # 배치 크기 설정
+        val_batch_size=args.val_batch_size,  # 검증용 배치 크기도 설정
+        logging_per=args.logging_per,
+        num_workers=args.num_workers,
+        criterion=args.criterion,
+        optimizer=args.optimizer,
+        scheduler=args.scheduler
+    )
+    
+    # GradCAM 결과 저장 폴더 생성
+    gradcam_save_dir = os.path.join(config.save_path, 'gradcam_results_batch')
+    os.makedirs(gradcam_save_dir, exist_ok=True)
+    
+    le = LabelEncoder()
+    all_csv['label'] = le.fit_transform(all_csv['label'])
+    _, val_df = train_test_split(all_csv, test_size=config.val_per, random_state=config.seed, stratify=all_csv['label'])
+    
+    model = BaseModel(config, pretrain=False).to(config.device)
+    model.load_state_dict(torch.load(model_path))
+    val_dataset = TrainDataset(config, 'val', val_df)
+    val_dataloader = DataLoader(val_dataset, batch_size=config.val_batch_size, shuffle=False)
+
+    model.eval()
+    
+    # 타겟 레이어 설정
+    target_layer = model.model.blocks[-1][-1].conv_pwl
+
+    print(f"Target layer: {target_layer}")
+    print(f"Processing with batch size: {config.val_batch_size}")
+
+    # 배치 GradCAM 초기화
+    gradcam = BatchGradCAM(model, target_layer)
+    
+    # 클래스명 매핑 (역변환)
+    class_names = le.classes_
+    
+    total_samples = 0
+    correct_predictions = 0
+    batch_idx = 0
+    
+    for batch in tqdm(val_dataloader, desc="Processing validation batches"):
+        imgs, labels = batch['image'].to(config.device), batch['label'].to(config.device)
+        current_batch_size = imgs.shape[0]
+        
+        # 예측
+        with torch.no_grad():
+            outputs = model(imgs)
+            predicted_classes = outputs.argmax(dim=1)
+            confidences = torch.softmax(outputs, dim=1)
+        
+        # 정확도 계산
+        total_samples += current_batch_size
+        correct_predictions += (predicted_classes == labels).sum().item()
+        
+        # 배치별 정확도 정보
+        batch_correct = (predicted_classes == labels).sum().item()
+        batch_accuracy = batch_correct / current_batch_size * 100
+        
+        print(f"Batch {batch_idx+1}: {batch_correct}/{current_batch_size} correct ({batch_accuracy:.1f}%)")
+        
+        try:
+            # 배치 GradCAM 시각화 생성 및 저장
+            gradcam.save_batch_visualizations(
+                input_tensor=imgs,
+                save_dir=gradcam_save_dir,
+                class_indices=predicted_classes.cpu().numpy(),
+                class_names=class_names,
+                predictions=predicted_classes.cpu().numpy(),
+                true_labels=labels.cpu().numpy(),
+                prefix=f"batch_{batch_idx+1:03d}_gradcam"
+            )
+            
+        except Exception as e:
+            print(f"Error processing batch {batch_idx+1}: {e}")
+            print(f"Input tensor device: {imgs.device}")
+            print(f"Model device: {next(model.parameters()).device}")
+            continue
+        
+        batch_idx += 1
+    
+    # 전체 결과 요약
+    accuracy = correct_predictions / total_samples * 100
+    print(f"\nValidation Results:")
+    print(f"Total samples: {total_samples}")
+    print(f"Correct predictions: {correct_predictions}")
+    print(f"Accuracy: {accuracy:.2f}%")
+    print(f"Batch GradCAM visualizations saved to: {gradcam_save_dir}")
+    
+    # 요약 정보를 JSON으로 저장
+    summary = {
+        "total_samples": total_samples,
+        "correct_predictions": correct_predictions,
+        "accuracy": accuracy,
+        "batch_size": config.val_batch_size,
+        "total_batches": batch_idx,
+        "class_names": class_names.tolist(),
+        "model_path": model_path,
+        "save_directory": gradcam_save_dir
+    }
+    
+    summary_path = os.path.join(gradcam_save_dir, 'batch_validation_summary.json')
+    with open(summary_path, 'w') as f:
+        json.dump(summary, f, indent=2)
+    
+    # 정리
+    gradcam.cleanup()
+    
+    return gradcam_save_dir, class_names
+
+def run_gradcam_single(model_path):
+    """기존 단일 이미지 처리 방식 (호환성 유지)"""
     args = train_parser_arguments()
     seed_fix(args.seed)
 
@@ -39,7 +173,7 @@ def run_gradcam(model_path):
         train_transform=args.transform,
         val_transform=args.val_transform,
         batch_size=args.batch_size,
-        val_batch_size=1,  # 배치 사이즈를 1로 설정하여 개별 이미지 처리
+        val_batch_size=1,  # 단일 이미지 처리
         logging_per=args.logging_per,
         num_workers=args.num_workers,
         criterion=args.criterion,
@@ -48,10 +182,9 @@ def run_gradcam(model_path):
     )
     
     # GradCAM 결과 저장 폴더 생성
-    gradcam_save_dir = os.path.join(config.save_path, 'gradcam_results')
+    gradcam_save_dir = os.path.join(config.save_path, 'gradcam_results_single')
     os.makedirs(gradcam_save_dir, exist_ok=True)
     
-
     le = LabelEncoder()
     all_csv['label'] = le.fit_transform(all_csv['label'])
     _, val_df = train_test_split(all_csv, test_size=config.val_per, random_state=config.seed, stratify=all_csv['label'])
@@ -64,7 +197,7 @@ def run_gradcam(model_path):
     model.eval()
     
     # 타겟 레이어 설정
-    target_layer = model.model.blocks[-1][-1].conv_pwl  # BaseModel 내부의 실제 모델에 접근
+    target_layer = model.model.blocks[-1][-1].conv_pwl
 
     print(f"Target layer: {target_layer}")
 
@@ -92,10 +225,7 @@ def run_gradcam(model_path):
         
         # GradCAM 생성
         try:
-            # GradCAM 처리 전에 모델을 evaluation 모드로 확실히 설정
             model.eval()
-            
-            # 입력 텐서가 올바른 디바이스에 있는지 확인
             imgs = imgs.to(config.device)
             
             original, cam, overlay = gradcam.visualize(imgs, predicted_class)
@@ -135,8 +265,6 @@ def run_gradcam(model_path):
             
         except Exception as e:
             print(f"Error processing sample {idx+1}: {e}")
-            print(f"Input tensor device: {imgs.device}")
-            print(f"Model device: {next(model.parameters()).device}")
             continue
     
     # 전체 결과 요약
@@ -147,129 +275,37 @@ def run_gradcam(model_path):
     print(f"Accuracy: {accuracy:.2f}%")
     print(f"GradCAM visualizations saved to: {gradcam_save_dir}")
     
-    # 요약 정보를 JSON으로 저장
-    summary = {
-        "total_samples": total_samples,
-        "correct_predictions": correct_predictions,
-        "accuracy": accuracy,
-        "class_names": class_names.tolist(),
-        "model_path": model_path,
-        "save_directory": gradcam_save_dir
-    }
-    
-    summary_path = os.path.join(gradcam_save_dir, 'validation_summary.json')
-    with open(summary_path, 'w') as f:
-        json.dump(summary, f, indent=2)
-    
     # 정리
     gradcam.cleanup()
+    
+    return gradcam_save_dir, class_names
 
-def create_class_wise_summary(gradcam_save_dir, class_names):
-    """클래스별 결과 요약 생성"""
+def create_batch_summary(gradcam_save_dir, class_names):
+    """배치 처리 결과에 대한 요약 생성"""
     import glob
+    from collections import defaultdict
     
-    # 각 클래스별 결과 분석
-    class_results = {}
-    for class_name in class_names:
-        class_results[class_name] = {
-            'total': 0,
-            'correct': 0,
-            'files': []
-        }
+    # 배치별 파일 분석
+    batch_files = glob.glob(os.path.join(gradcam_save_dir, 'batch_*_gradcam_*.png'))
     
-    # 저장된 파일들 분석
-    image_files = glob.glob(os.path.join(gradcam_save_dir, 'gradcam_*.png'))
+    batch_results = defaultdict(lambda: {'total': 0, 'correct': 0, 'files': []})
+    class_results = defaultdict(lambda: {'total': 0, 'correct': 0})
     
-    for file_path in image_files:
+    for file_path in batch_files:
         filename = os.path.basename(file_path)
-        parts = filename.split('_')
         
-        if len(parts) >= 6:
-            true_class = parts[3]  # true_클래스명
-            pred_class = parts[5].replace('.png', '')  # pred_클래스명
-            
-            if true_class in class_results:
-                class_results[true_class]['total'] += 1
-                class_results[true_class]['files'].append(filename)
-                
-                if true_class == pred_class:
-                    class_results[true_class]['correct'] += 1
-    
-    # 클래스별 정확도 계산 및 저장
-    class_summary = {}
-    for class_name, results in class_results.items():
-        if results['total'] > 0:
-            accuracy = results['correct'] / results['total'] * 100
-            class_summary[class_name] = {
-                'total_samples': results['total'],
-                'correct_predictions': results['correct'],
-                'accuracy': accuracy,
-                'sample_files': results['files'][:5]  # 처음 5개 파일만 저장
-            }
-    
-    # 클래스별 요약 저장
-    class_summary_path = os.path.join(gradcam_save_dir, 'class_wise_summary.json')
-    with open(class_summary_path, 'w') as f:
-        json.dump(class_summary, f, indent=2)
-    
-    print(f"\nClass-wise summary saved to: {class_summary_path}")
-    
-    # 클래스별 정확도 출력
-    print("\nClass-wise Accuracy:")
-    for class_name, summary in class_summary.items():
-        print(f"{class_name}: {summary['accuracy']:.2f}% ({summary['correct_predictions']}/{summary['total_samples']})")
-
-def create_confusion_visualization(gradcam_save_dir, class_names):
-    """혼동행렬 시각화 생성"""
-    import glob
-    from sklearn.metrics import confusion_matrix
-    import seaborn as sns
-    
-    true_labels = []
-    pred_labels = []
-    
-    # 저장된 파일들에서 예측 결과 추출
-    image_files = glob.glob(os.path.join(gradcam_save_dir, 'gradcam_*.png'))
-    
-    for file_path in image_files:
-        filename = os.path.basename(file_path)
-        parts = filename.split('_')
+        # 배치 정보 추출
+        batch_info = filename.split('_')[1]  # batch_001, batch_002, ...
+        batch_results[batch_info]['files'].append(filename)
+        batch_results[batch_info]['total'] += 1
         
-        if len(parts) >= 6:
-            true_class = parts[3]
-            pred_class = parts[5].replace('.png', '')
-            
-            if true_class in class_names and pred_class in class_names:
-                true_labels.append(true_class)
-                pred_labels.append(pred_class)
-    
-    if len(true_labels) > 0:
-        # 혼동행렬 생성
-        cm = confusion_matrix(true_labels, pred_labels, labels=class_names)
+        # 클래스 정보 추출 (파일명에서)
+        # 실제 구현시에는 저장된 메타데이터나 다른 방법으로 정확도 정보를 가져와야 함
         
-        # 시각화
-        plt.figure(figsize=(10, 8))
-        sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', 
-                   xticklabels=class_names, yticklabels=class_names)
-        plt.title('Confusion Matrix - Validation Set')
-        plt.xlabel('Predicted Label')
-        plt.ylabel('True Label')
-        plt.xticks(rotation=45, ha='right')
-        plt.yticks(rotation=0)
-        plt.tight_layout()
-        
-        # 저장
-        cm_path = os.path.join(gradcam_save_dir, 'confusion_matrix.png')
-        plt.savefig(cm_path, dpi=300, bbox_inches='tight')
-        plt.close()
-        
-        print(f"Confusion matrix saved to: {cm_path}")
+    print(f"Found {len(batch_files)} batch visualization files")
+    print(f"Processed {len(batch_results)} batches")
 
 if __name__ == "__main__":
-    model_path = "../save/2025_05_19_12_29/models/4_0.9284.pt"  # 모델 경로 지정
-    run_gradcam(model_path)
-    
-    # 추가 분석 실행 (선택사항)
-    # gradcam_save_dir에서 클래스별 요약과 혼동행렬 생성
-    # create_class_wise_summary(gradcam_save_dir, class_names)
-    # create_confusion_visualization(gradcam_save_dir, class_names)
+
+    model_path = "../save/2025_05_19_12_29/models/4_0.9284.pt"
+    run_gradcam_batch(model_path)
