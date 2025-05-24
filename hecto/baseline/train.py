@@ -137,6 +137,11 @@ def train():
 
     # fix seed
     seed_fix(args.seed)
+
+
+    # make train_csv
+    all_csv = make_train_csv(args.data_path)
+    print(all_csv)
     
     # train confing setting
     config = TrainConfig(
@@ -174,12 +179,6 @@ def train():
         wandb_config = {key: value for key, value in config.__dict__.items() if not key.startswith('_')}
 
         wandb.init(project="hecto", name=run_name, config=wandb_config)
-
-
-
-    # make train_csv
-    all_csv = make_train_csv(config.data_path)
-    print(all_csv)
 
     # label encoding
     le = LabelEncoder()

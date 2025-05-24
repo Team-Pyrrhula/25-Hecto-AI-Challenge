@@ -307,5 +307,5 @@ def create_batch_summary(gradcam_save_dir, class_names):
 
 if __name__ == "__main__":
 
-    model_path = "../save/2025_05_19_12_29/models/4_0.9284.pt"
+    model_path = "../save/2025_05_23_22_51/models/21_7.6801.pt"
     run_gradcam_batch(model_path)
