@@ -1,4 +1,3 @@
-# torchvision
 import torchvision.transforms as transforms
 
 
@@ -13,19 +12,25 @@ class ResizeAndNormalize:
         return transforms.Compose([
             transforms.Resize((self.img_h, self.img_w)),
             transforms.ToTensor(),
-            transforms.Normalize(mean=self.norm_mean, std=self.norm_std)
-            ])
+            transforms.Normalize(
+                mean=self.norm_mean, std=self.norm_std
+            ),            
+        ])
 
     def validation_aug(self, ):
         return transforms.Compose([
             transforms.Resize((self.img_h, self.img_w)),
             transforms.ToTensor(),
-            transforms.Normalize(mean=self.norm_mean, std=self.norm_std)
-            ])
+            transforms.Normalize(
+                mean=self.norm_mean, std=self.norm_std
+            ),
+        ])
 
     def test_aug(self, ):
         return transforms.Compose([
             transforms.Resize((self.img_h, self.img_w)),
             transforms.ToTensor(),
-            transforms.Normalize(mean=self.norm_mean, std=self.norm_std)
-            ])
+            transforms.Normalize(
+                mean=self.norm_mean, std=self.norm_std
+            ),
+        ])

@@ -1,0 +1,81 @@
+augmentation:
+  module_name: 'transformers_based.vit'
+  cls_name: 'VitFeatureExtractor'
+  hparams:
+    model_name: "therealcyberlord/stanford-car-vit-patch16"
+
+dataset:
+  module_name: 'dacon_ver_hf'
+  cls_name: 'CustomImgDataset'
+  hparams:
+    root_dir: './data'
+
+# TODO: 구성 변경
+dataloader:
+  hparams:
+    batch_size: 64
+
+# TODO: 구성 변경
+model:
+  module_name: 'vit'
+  cls_name: 'VisionTransformer'
+  hparams:
+    model_name: "therealcyberlord/stanford-car-vit-patch16"
+    num_classes: 396
+
+# TODO: 구성 변경
+loss:
+  module_name: 'torch.nn'
+  cls_name: 'CrossEntropyLoss'
+
+# TODO: 구성 변경
+optim:
+  cls_name: 'Adam'
+  hparams:
+    lr: 0.0001
+
+# TODO: 구성 변경
+train:
+  flag: True
+  hparams:
+
+# TODO: 구성 변경
+validation:
+  flag: True
+  hparams:
+    val_ratio: 0.2
+
+# TODO: 구성 변경
+inference:
+  flag: True
+
+# TODO: 구성 변경
+metric:
+  ...
+
+# TODO: 구성 변경
+scheduler:
+  flag: False
+  cls_name: LRScheduler
+  hparams:
+    ...
+
+# TODO: 구성 변경
+log:
+  flag: False
+  wandb_info:
+    entity: 'nstalways'
+    project: '25-Hecto-AI-Challenge'
+    dir: '../wandb'
+    notes: "Using VitFeatureExtractor provided by therealcyberlord/stanford-car-vit-patch16"
+
+# TODO: 구성 변경
+save:
+  flag: True
+  model_dir: './weights'
+  submission_dir: './submissions'
+
+# TODO: 구성 변경
+etc:
+  seed: 42
+  epochs: 10

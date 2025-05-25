@@ -4,7 +4,9 @@ from torch.utils.data import Dataset
 
 
 class CustomImgDataset(Dataset):
-    """데이콘에서 제공한 기본 데이터셋 클래스"""
+    """데이콘에서 제공한 기본 데이터셋 클래스
+    (torchvision.transforms 호환)
+    """
     def __init__(self, root_dir, transform=None, is_test=False):
         self.root_dir = root_dir
         self.transform = transform

@@ -26,11 +26,11 @@ def split_cfg(cfg: dict) -> tuple:
     Returns:
         tuple: (
         augmentation, dataset, dataloader, model, loss, optim,
-        train, validation, inference, metric, log, save, etc
+        train, validation, inference, metric, scheduler, log, save, etc
         )
     """
     return (
         cfg['augmentation'], cfg['dataset'], cfg['dataloader'], cfg['model'],
         cfg['loss'], cfg['optim'], cfg['train'], cfg['validation'], cfg['inference'],
-        cfg['metric'], cfg['log'], cfg['save'], cfg['etc']
+        cfg['metric'], cfg['scheduler'], cfg['log'], cfg['save'], cfg['etc']
     )

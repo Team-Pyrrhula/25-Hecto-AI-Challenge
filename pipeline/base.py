@@ -2,6 +2,7 @@
 import os
 from tqdm import tqdm
 from datetime import datetime
+from pprint import pprint
 
 # external library
 from sklearn.model_selection import train_test_split
@@ -10,7 +11,6 @@ from sklearn.metrics import log_loss
 import torch
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, Subset
-from torch import nn, optim
 
 import numpy as np
 import pandas as pd
@@ -25,14 +25,27 @@ from pipeline.utils.object import load_object
 from pipeline.utils.device import get_udevice
 
 
+def print_step_info(func):
+    def wrapper(*args, **kwargs):
+        print(f">> {func.__name__} << in progress...")
+        func(*args, **kwargs)
+        print(f"Finish {func.__name__}")
+        print('-~' * 20)
+
+    return wrapper
+
+
+# TODO: set_something 메소드 분리하기
+# TODO: inference 메소드 분리하기
+# TODO: 변경한 configuration 구조에 따라 코드 수정하기
 class CustomPipeline:
     def __init__(self, cfg: dict, pipe_name: str):
         self.aug_cfg, self.dataset_cfg, self.dataloader_cfg, \
             self.model_cfg, self.loss_cfg, self.optim_cfg, \
             self.train_cfg, self.validation_cfg, self.inference_cfg, \
-            self.metric_cfg, self.log_cfg, self.save_cfg, self.etc_cfg = split_cfg(cfg)
+            self.metric_cfg, self.scheduler_cfg, self.log_cfg, \
+            self.save_cfg, self.etc_cfg = split_cfg(cfg)
 
-        self.device = get_udevice()
         self.pipe_name = f'{datetime.now().strftime("%Y%m%d%H%M%S")}_{pipe_name}'
 
         # wandb init
@@ -43,26 +56,48 @@ class CustomPipeline:
                 **self.log_cfg['wandb_info']
             )
         
-        print('Pipeline을 생성합니다...')
+        print(f"{self.pipe_name} overview")
+        print('-' * 60)
+        pprint(cfg)
+        print('-' * 60)
+
+        print("Pipeline을 생성합니다...")
+
         seed_everything(self.etc_cfg['seed'])
-        
-        ########## step 0: augmentation 정의 ##########
-        print("[Step 0] Augmentation 방식을 정의합니다...")
+        self.device = get_udevice()
+
+        self.set_augmentation()
+        self.set_dataset()
+        self.set_dataloader()
+        self.set_model()
+        self.set_loss_function()
+        self.set_optimizer()
+
+        # optional
+        if self.scheduler_cfg['flag']:
+            self.set_scheduler()
+
+        # TODO: set_funcName 메소드 추가할때마다 호출하기
+
+    @print_step_info
+    def set_augmentation(self, ):
+        """augmentation 설정
+        """
         self.aug_obj = load_object(
-            load_module('augmentation', self.aug_cfg['module_name']),
+            load_module(self.aug_cfg['module_name']), 
             self.aug_cfg['cls_name'],
-        )(**self.aug_cfg['hparams'])
-        print(f">> current augmentation: {self.aug_cfg['cls_name']}")
-        ########## step 0: augmentation 정의 ##########
+            )(**self.aug_cfg['hparams'])
+        print(f">> using {self.aug_obj}")
 
-
-        ########## step 1: dataset 정의 ##########
-        print("[Step 1] Dataset을 정의합니다...")
+    @print_step_info
+    def set_dataset(self, ):
+        """dataset 설정
+        """
         self.dataset_obj = load_object(
-            load_module('dataset', self.dataset_cfg['module_name']),
+            load_module(self.dataset_cfg['module_name']),
             self.dataset_cfg['cls_name'],
         )
-        print(f">> current dataset: {self.dataset_cfg['cls_name']}")
+        print(f">> using {self.dataset_obj}")
 
         tr_dir = os.path.join(self.dataset_cfg['hparams']['root_dir'], 'train')
         full_dataset = self.dataset_obj(tr_dir, None)
@@ -75,58 +110,87 @@ class CustomPipeline:
                 stratify=targets, random_state=self.etc_cfg['seed'], 
             )
 
-            tr_dataset = Subset(
+            self.tr_dataset = Subset(
                 self.dataset_obj(tr_dir, self.aug_obj.train_aug()), tr_idx
                 )
-            val_dataset = Subset(
+            self.val_dataset = Subset(
                 self.dataset_obj(tr_dir, self.aug_obj.validation_aug()), val_idx
                 )
             print(f">> count of train/val imgs: {len(tr_idx)}/{len(val_idx)}")
         else:
-            tr_dataset = self.dataset_obj(tr_dir, self.aug_obj.train_aug())
-            print(f">> count of train imgs: {len(targets)}")
-        ########## step 1: dataset 정의 ##########
+            self.tr_dataset = self.dataset_obj(tr_dir, self.aug_obj.train_aug())
 
-
-        ########## step 2. dataloader 정의 ##########
-        print("[Step 2] Dataloader를 정의합니다...")
+    # TODO: custom dataloader 적용하기
+    @print_step_info
+    def set_dataloader(self, ):
+        """dataloader 설정
+        """
         self.tr_loader = DataLoader(
-            tr_dataset, self.dataloader_cfg['hparams']['batch_size'], shuffle=True,
+            self.tr_dataset, 
+            self.dataloader_cfg['hparams']['batch_size'], 
+            shuffle=True,
             )
         if self.validation_cfg['flag'] == True:
             self.val_loader = DataLoader(
-                val_dataset, self.dataloader_cfg['hparams']['batch_size'], shuffle=False,
+                self.val_dataset, 
+                self.dataloader_cfg['hparams']['batch_size'], 
+                shuffle=False,
             )
-        print(f">> current dataloader: default dataloader")
-        ########## step 2. dataloader 정의 ##########
 
-
-        ########## step 3. model 정의 ##########
-        print("[Step 3] Model을 정의합니다...")
+    # TODO: 
+    @print_step_info
+    def set_model(self, ):
+        """model 설정
+        """
         self.model = load_object(
-            load_module('model', self.model_cfg['module_name']),
+            load_module(self.model_cfg['module_name']),
             self.model_cfg['cls_name']
         )(**self.model_cfg['hparams']).to(self.device)
-        print(f">> current model: {self.model_cfg['cls_name']}")
-        ########## step 3. model 정의 ##########
+        print(f">> using {self.model}")
 
+    # TODO: 여러 개의 loss function을 하나의 criterion으로 통합하는 방법 알아보기
+    @print_step_info
+    def set_loss_function(self, ):
+        """loss function 설정
+        """
+        self.criterion = load_object(
+            load_module(self.loss_cfg['module_name']),
+            self.loss_cfg['cls_name']
+            )()
+        print(f">> using {self.criterion}")
 
-        ########## step 4. loss function 정의 ##########
-        print("[Step 4] Loss function을 정의합니다...")
-        self.criterion = load_object(nn, self.loss_cfg['cls_name'])()
-        print(f">> current loss function: {self.loss_cfg['cls_name']}")
-        ########## step 4. loss function 정의 ##########
+    @print_step_info
+    def set_optimizer(self, ):
+        """optimizer 설정
+        """
+        self.optimizer = load_object(
+            load_module(self.optim_cfg['module_name']),
+            self.optim_cfg['cls_name']
+            )(self.model.parameters(), **self.optim_cfg['hparams'])
+        print(f">> using {self.optimizer}")
 
+    # TODO:
+    @print_step_info
+    def set_scheduler(self, ):
+        if self.scheduler_cfg['cls_name'] == 'OneCycleLR':
+            self.scheduler = load_object(
+                load_module(self.scheduler_cfg['module_name']),
+                self.scheduler_cfg['cls_name']
+            )(
+                self.optimizer, steps_per_epoch=len(self.tr_loader), 
+                epochs=self.etc_cfg['epochs'], **self.scheduler_cfg['hparams']
+                )
+        else:
+            self.scheduler = load_object(
+                load_module(self.scheduler_cfg['module_name']), 
+                self.scheduler_cfg['cls_name']
+            )(self.optimizer, **self.scheduler_cfg['hparams'])
+        print(f">> using {self.scheduler}")
 
-        ########## step 5. optimizer 정의 ##########
-        print("[Step 5] optimizer를 정의합니다...")
-        self.optimizer = load_object(optim, self.optim_cfg['cls_name'])(
-            self.model.parameters(), **self.optim_cfg['hparams']
-            )
-        print(f">> current optimizer: {self.optim_cfg['cls_name']}")
-        ########## step 5. optimizer 정의 ##########
-
-        # TODO: scheduler 등 추가 정의
+    # TODO:
+    @print_step_info
+    def set_metric(self, ):
+        pass
 
     # TODO: 클래스별 정확도 계산이 가능하도록 재구현
     def cal_accuracy(self, preds, targets):
@@ -139,6 +203,7 @@ class CustomPipeline:
             targets, pred_probs, labels=list(range(len(self.cls_names)))
         )
 
+    # TODO: trainer 클래스로 재구조화
     def train(self, epoch):
         self.model.train()
         tr_loss = 0.0
@@ -169,6 +234,10 @@ class CustomPipeline:
             all_probs.extend(probs)
             all_labels.extend(labels.detach().cpu().numpy())
 
+            if self.scheduler_cfg['flag'] and \
+                self.scheduler_cfg['cls_name'] == 'OneCycleLR':
+                self.scheduler.step()
+
         avg_tr_loss = tr_loss / len(self.tr_loader)
         tr_acc = self.cal_accuracy(all_preds, all_targets)
         tr_logloss = self.cal_logloss(all_probs, all_labels)
@@ -182,6 +251,7 @@ class CustomPipeline:
 
         return avg_tr_loss, tr_acc, tr_logloss
 
+    # TODO: validation 클래스로 재구조화
     def validation(self, epoch):
         self.model.eval()
         val_loss = 0.0
@@ -222,7 +292,7 @@ class CustomPipeline:
 
         return avg_val_loss, val_acc, val_logloss
 
-    # TODO: 추론 과정 출력하기
+    # TODO: 추론 과정 출력하기 + 추론 과정 재구조화
     def inference(self, ):
         print("<<< Inference >>>")
 
@@ -252,7 +322,7 @@ class CustomPipeline:
         results = []
 
         with torch.no_grad():
-            for imgs in tt_loader:
+            for imgs in tqdm(tt_loader, desc="Inference"):
                 imgs = imgs.to(self.device)
                 outputs = model(imgs)
                 probs = F.softmax(outputs, dim=1)
@@ -309,6 +379,10 @@ class CustomPipeline:
                             self.model.state_dict(), f"{self.save_cfg['model_dir']}/{self.pipe_name}.pth"
                             )
                         print(f"Fully trained model saved at epoch {epoch + 1}")
+
+            if self.scheduler_cfg['flag'] and \
+                self.scheduler_cfg['cls_name'] != 'OneCycleLR':
+                self.scheduler.step()
 
         # 추론
         if self.inference_cfg['flag'] == True:

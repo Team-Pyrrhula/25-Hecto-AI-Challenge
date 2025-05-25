@@ -1,0 +1,84 @@
+augmentation:
+  module_name: 'pipeline.augmentation.timm_based.tresnet'
+  cls_name: 'TResNetTransforms'
+  hparams:
+    model_name: "tresnet_m.miil_in21k"
+    pretrained: True
+
+dataset:
+  module_name: 'pipeline.dataset.dacon_ver_timm'
+  cls_name: 'CustomImgDataset'
+  hparams:
+    root_dir: './data'
+
+# TODO: 구성 변경
+dataloader:
+  hparams:
+    batch_size: 64
+
+# TODO: 구성 변경
+model:
+  module_name: 'pipeline.model.tresnet'
+  cls_name: 'TResNet'
+  hparams:
+    model_name: "tresnet_m.miil_in21k"
+    pretrained: True
+    num_classes: 396
+
+# TODO: 구성 변경
+loss:
+  module_name: 'torch.nn'
+  cls_name: 'CrossEntropyLoss'
+
+# TODO: 구성 변경
+optim:
+  module_name: 'torch.optim'
+  cls_name: 'SGD'
+  hparams:
+    lr: 0.0001
+
+# TODO: 구성 변경 >> trainer로 통합
+train:
+  flag: True
+  hparams:
+
+# TODO: 구성 변경
+validation:
+  flag: True
+  hparams:
+    val_ratio: 0.2
+
+# TODO: 구성 변경
+inference:
+  flag: True
+
+# TODO: 구성 변경
+metric:
+  ...
+
+# TODO: 구성 변경
+scheduler:
+  flag: True
+  module_name: 'torch.optim.lr_scheduler'
+  cls_name: 'OneCycleLR'
+  hparams:
+    max_lr: 0.1
+
+log:
+  flag: False
+  wandb_info:
+    entity: 'nstalways'
+    project: '25-Hecto-AI-Challenge'
+    dir: '../wandb'
+    notes: "TResNet with OneCycleLR"
+
+# TODO: 구성 변경
+save:
+  flag: True
+  model_dir: './weights'
+  submission_dir: './submissions'
+
+# TODO: 구성 변경
+etc:
+  seed: 42
+  epochs: 100

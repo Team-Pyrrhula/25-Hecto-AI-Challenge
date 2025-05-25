@@ -1,0 +1,100 @@
+pipeline:
+  name: # required
+    module: 'base'
+    class: 'CustomPipeline'
+
+  flow: # required
+    augmentation: # required
+      name:
+        module: 'pipeline.augmentation.timm_based.tresnet'
+        class: 'TResNetTransforms'
+        hparams:
+          model_name: "tresnet_m.miil_in21k"
+          pretrained: True
+
+    dataset: # required
+      name:
+        module: 'pipeline.dataset.dacon_ver_timm'
+        class: 'CustomImgDataset'
+        hparams:
+          root_dir: './data'
+
+    dataloader: # required
+      name:
+        module: ...
+        class: ...
+        hparams:
+          batch_size: 64
+    
+    model: # required
+      name:
+        module: 'pipeline.model.tresnet'
+        class: 'TResNet'
+        hparams:
+          model_name: "tresnet_m.miil_in21k"
+          pretrained: True
+          num_classes: 396
+
+    loss: # optional
+      flag: True
+      name:
+        module: 'torch.nn'
+        class: 'CrossEntropyLoss'
+        hparams:
+          ...
+
+    optim: # optional
+      flag: True
+      name:
+        module: 'torch.nn.optim'
+        class: 'SGD'
+        hparams:
+          lr: 0.0001
+
+    scheduler: # optional
+      flag: True
+      name:
+        module: 'torch.nn.optim.lr_scheduler'
+        class: 'OneCycleLR'
+        hparams:
+          max_lr: 0.1
+
+    metric: # optional
+      flag: True
+      name:
+        module: ...
+        class: ...
+        hparams:
+          ...
+
+  run: # required
+    training: # optional
+      flag: True
+      hparams:
+        epochs: 100
+    
+    validation: # optional
+      flag: True
+      hparams:
+        val_ratio: 0.2
+
+    inference: # optional
+      flag: True
+      hparams:
+        ...
+
+  log: # optional
+    flag: True
+    wandb_info:
+      entity: 'nstalways'
+      project: '25-Hecto-AI-Challenge'
+      dir: '../wandb'
+      notes: "TResNet with OneCycleLR"
+
+  save: # optional
+    flag: True
+    model_dir: './weights'
+    submission_dir: './submissions'
+
+  etc: # required
+    seed: 42
