@@ -34,7 +34,8 @@ def test():
         transform=args.transform,
         batch_size=args.batch_size,
         logging_per=args.logging_per,
-        num_workers=args.num_workers
+        num_workers=args.num_workers,
+        multi_view=args.multi_view,
     )
     config.print_config()
 

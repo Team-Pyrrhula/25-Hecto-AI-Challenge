@@ -10,6 +10,7 @@ def train_parser_arguments():
     # WANDB SETTING
     parser.add_argument("--wandb", action='store_true')
 
+
     # BASE SETTING
     parser.add_argument("--base_path", type=str, default='./')
     parser.add_argument("--data_path", type=str, default="../data")
@@ -36,6 +37,8 @@ def train_parser_arguments():
     parser.add_argument("--optimizer", type=str, default="Adam")
     parser.add_argument("--scheduler", type=str, default="StepLR")
     parser.add_argument("--weight_sampler", type=int, default=0)
+
+    parser.add_argument("--multi_view", action='store_true')
 
     args = parser.parse_args()
     return (args)
@@ -68,5 +71,7 @@ def test_parser_arguments():
     parser.add_argument("--logging_per", type=float, default=0.3)
     parser.add_argument("--num_workers", type=int, default=2)
     
+    parser.add_argument("--multi_view", action='store_true')
+
     args = parser.parse_args()
     return (args)

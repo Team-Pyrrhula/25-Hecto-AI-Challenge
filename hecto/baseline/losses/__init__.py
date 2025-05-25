@@ -25,3 +25,4 @@ from torch.nn import (
 from .FocalLoss import FocalLoss
 from .OHEMLoss import OHEMLoss
 from .OHEMFocalLoss import OHEMFocalLoss
+from .NTXentLoss import NTXentLoss

@@ -19,7 +19,7 @@ import gc
 import wandb
 from collections import Counter
 
-def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, wandb):
+def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, multi_view_criterion, wandb):
     print("✅TRAIN RUN !!!")
 
     epochs = config.epochs
@@ -37,10 +37,18 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
 
         for idx, batch in enumerate(tqdm(train_dataloader, desc=f"Epoch {epoch + 1} / {epochs}", leave=False)):
             imgs, label = batch['image'].to(config.device), batch['label'].to(config.device)
+            if (config.multi_view):
+                view2 = batch['view2'].to(config.device)
 
             optimizer.zero_grad()
-            out = model(imgs)
-            loss = criterion(out, label)
+            if (config.multi_view):
+                projs, out = model([imgs, view2])
+                classifier_loss = criterion(out, label)
+                contrastive_loss = multi_view_criterion(projs[0], projs[1])
+                loss = classifier_loss + config.contrastive_alpha * contrastive_loss
+            else:
+                out = model(imgs)
+                loss = criterion(out, label)
             loss.backward()
             optimizer.step()
 
@@ -167,7 +175,8 @@ def train():
         optimizer=args.optimizer,
         scheduler=args.scheduler,
         weight_sampler=bool(args.weight_sampler),
-        wandb=args.wandb
+        wandb=args.wandb,
+        multi_view=args.multi_view
     )
 
     config.print_config()
@@ -216,8 +225,13 @@ def train():
         step_size = config.scheduler_step_size,
         gamma = config.scheduler_gamma
     )
+
+    if (config.multi_view):
+        multi_view_criterion = getattr(losses, "NTXentLoss")()
+    else:
+        multi_view_criterion = None
     
-    do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, wandb)
+    do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, multi_view_criterion, wandb)
     if config.wandb:
         wandb.finish()
 

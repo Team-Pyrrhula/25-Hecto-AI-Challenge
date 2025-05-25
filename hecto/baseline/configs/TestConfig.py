@@ -17,7 +17,8 @@ class TestConfig(BaseConfig):
                 transform:str = "BaseVal",
                 batch_size:int = 256,
                 logging_per:float = 0.3,
-                num_workers:int = 2
+                num_workers:int = 2,
+                multi_view:bool = False
                 ):
         super().__init__(base_path=base_path,
                          data_path=data_path,
@@ -38,3 +39,6 @@ class TestConfig(BaseConfig):
         self.batch_size = batch_size
         self.logging_iter = int(len(pd.read_csv(self.test_csv)) // self.batch_size * logging_per)
         self.num_workers = num_workers
+
+        self.multi_view = multi_view
+        self.projection_dim = 128

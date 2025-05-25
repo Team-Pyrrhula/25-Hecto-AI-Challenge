@@ -33,9 +33,18 @@ class TrainDataset(Dataset):
         img = np.array(Image.open(img_path).convert('RGB'))
 
         if self.transform is not None:
-            img = self.transform(img)
+            view1 = self.transform(img)
+            if (self.config.multi_view):
+                view2 = self.transform(img)
+                
+        if (self.config.multi_view):
+            return {
+                'image' : view1,
+                'view2' : view2,
+                'label' : self.labels[index]
+            }
         
         return {
-            'image' : img,
+            'image' : view1,
             'label' : self.labels[index]
         }

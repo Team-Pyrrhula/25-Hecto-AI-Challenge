@@ -4,6 +4,7 @@ from .BaseVal import BaseVal
 from .BaseAug import BaseAug
 from .BaseAug2 import BaseAug2
 from .BaseAug3 import BaseAug3
+from .BaseAug4 import BaseAug4
 from .StrongAug import StrongAug
 from .CutOut import CutOut
 from .FlipAug import FlipAug

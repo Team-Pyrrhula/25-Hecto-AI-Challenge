@@ -26,6 +26,7 @@ class TrainConfig(BaseConfig):
                 scheduler:str = 'StepLR',
                 weight_sampler:bool = False,
                 wandb:bool = False,
+                multi_view:bool = False,
                 ):
         super().__init__(base_path=base_path,
                          data_path=data_path,
@@ -49,6 +50,10 @@ class TrainConfig(BaseConfig):
         self.logging_iter = int(len(pd.read_csv(self.train_csv)) * (1 - val_per) // self.batch_size * logging_per)
         self.val_logging_iter = int(len(pd.read_csv(self.train_csv)) * (val_per) // self.batch_size * logging_per)
         self.num_workers = num_workers
+
+        self.multi_view = multi_view
+        self.projection_dim = 128
+        self.contrastive_alpha = 0.5
 
         self.criterion = criterion
         self.optimizer = optimizer
