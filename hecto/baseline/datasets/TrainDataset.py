@@ -3,6 +3,7 @@ from PIL import Image
 import transforms
 import os
 import numpy as np
+import random
 
 class TrainDataset(Dataset):
     def __init__(self,
@@ -33,18 +34,9 @@ class TrainDataset(Dataset):
         img = np.array(Image.open(img_path).convert('RGB'))
 
         if self.transform is not None:
-            view1 = self.transform(img)
-            if (self.config.multi_view):
-                view2 = self.transform(img)
-                
-        if (self.config.multi_view):
-            return {
-                'image' : view1,
-                'view2' : view2,
-                'label' : self.labels[index]
-            }
-        
+            img = self.transform(img)
+
         return {
-            'image' : view1,
+            'image' : img,
             'label' : self.labels[index]
         }

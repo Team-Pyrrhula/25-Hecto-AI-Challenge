@@ -2,6 +2,8 @@ from utils import train_parser_arguments, seed_fix, make_train_csv
 from configs import TrainConfig
 from datasets import TrainDataset
 from models import BaseModel
+from transforms import Mixup, CutMix
+from losses import MixupLoss, CutMixLoss
 import losses
 
 import sys
@@ -17,9 +19,10 @@ import os
 import pickle
 import gc
 import wandb
+import random
 from collections import Counter
 
-def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, multi_view_criterion, wandb):
+def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, wandb):
     print("✅TRAIN RUN !!!")
 
     epochs = config.epochs
@@ -29,6 +32,16 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
         'best_val_loss' : sys.maxsize,
         'best_epoch': 0
     }
+    # 추가 augmentation 
+    extra_transform_list = ['base']
+    if (config.cutmix):
+        extra_transform_list.append('cutmix')
+        cutmix_transform = CutMix()
+        cutmix_criterion = CutMixLoss(criterion)
+    if (config.mixup):
+        extra_transform_list.append('mixup')
+        mixup_transform = Mixup()
+        mixup_criterion = MixupLoss(criterion)
 
     for epoch in range(epochs):
         model.train()
@@ -37,18 +50,21 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
 
         for idx, batch in enumerate(tqdm(train_dataloader, desc=f"Epoch {epoch + 1} / {epochs}", leave=False)):
             imgs, label = batch['image'].to(config.device), batch['label'].to(config.device)
-            if (config.multi_view):
-                view2 = batch['view2'].to(config.device)
+
+            flag = random.choice(extra_transform_list)
+            if (flag == 'cutmix'):
+                imgs, target_a, target_b, lam = cutmix_transform(imgs, label)
+            elif (flag == 'mixup'):
+                imgs, target_a, target_b, lam = mixup_transform(imgs, label)
 
             optimizer.zero_grad()
-            if (config.multi_view):
-                projs, out = model([imgs, view2])
-                classifier_loss = criterion(out, label)
-                contrastive_loss = multi_view_criterion(projs[0], projs[1])
-                loss = classifier_loss + config.contrastive_alpha * contrastive_loss
-            else:
-                out = model(imgs)
+            out = model(imgs)
+            if (flag == 'base'):
                 loss = criterion(out, label)
+            elif (flag == 'cutmix'):
+                loss = cutmix_criterion(out, target_a, target_b, lam)
+            else:
+                loss = mixup_criterion(out, target_a, target_b, lam)
             loss.backward()
             optimizer.step()
 
@@ -176,7 +192,8 @@ def train():
         scheduler=args.scheduler,
         weight_sampler=bool(args.weight_sampler),
         wandb=args.wandb,
-        multi_view=args.multi_view
+        cutmix=args.cutmix,
+        mixup=args.mixup
     )
 
     config.print_config()
@@ -225,13 +242,8 @@ def train():
         step_size = config.scheduler_step_size,
         gamma = config.scheduler_gamma
     )
-
-    if (config.multi_view):
-        multi_view_criterion = getattr(losses, "NTXentLoss")()
-    else:
-        multi_view_criterion = None
     
-    do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, multi_view_criterion, wandb)
+    do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, wandb)
     if config.wandb:
         wandb.finish()
 

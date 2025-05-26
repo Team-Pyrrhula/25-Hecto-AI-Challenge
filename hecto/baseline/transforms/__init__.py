@@ -8,3 +8,5 @@ from .BaseAug4 import BaseAug4
 from .StrongAug import StrongAug
 from .CutOut import CutOut
 from .FlipAug import FlipAug
+from .Mixup import Mixup
+from .CutMix import CutMix

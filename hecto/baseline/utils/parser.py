@@ -37,8 +37,8 @@ def train_parser_arguments():
     parser.add_argument("--optimizer", type=str, default="Adam")
     parser.add_argument("--scheduler", type=str, default="StepLR")
     parser.add_argument("--weight_sampler", type=int, default=0)
-
-    parser.add_argument("--multi_view", action='store_true')
+    parser.add_argument("--cutmix", action='store_true')
+    parser.add_argument("--mixup", action='store_true')
 
     args = parser.parse_args()
     return (args)
@@ -70,8 +70,6 @@ def test_parser_arguments():
     parser.add_argument("--batch_size", type=int, default=256)
     parser.add_argument("--logging_per", type=float, default=0.3)
     parser.add_argument("--num_workers", type=int, default=2)
-    
-    parser.add_argument("--multi_view", action='store_true')
 
     args = parser.parse_args()
     return (args)
