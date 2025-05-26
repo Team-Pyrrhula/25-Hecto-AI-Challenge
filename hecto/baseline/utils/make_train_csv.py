@@ -12,6 +12,8 @@ def make_train_csv(path:str):
             dicts[keys] = f
 
     df = pd.DataFrame(list(dicts.items()), columns=['img_path', 'label'])
+
+    df['img_path'] = df['img_path'].str.replace("\\", "/")
     df.to_csv(os.path.join(path, 'train.csv'), index=False)
     return (df)
 
