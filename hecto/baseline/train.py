@@ -21,6 +21,7 @@ import gc
 import wandb
 import random
 from collections import Counter
+import pandas as pd
 
 def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, wandb):
     print("✅TRAIN RUN !!!")
@@ -164,7 +165,10 @@ def train():
 
 
     # make train_csv
-    all_csv = make_train_csv(args.data_path)
+    try:
+        all_csv = pd.read_csv( os.path.join(args.base_path, args.data_path, 'train.csv'))
+    except:
+        all_csv = make_train_csv(args.data_path)
     print(all_csv)
     
     # train confing setting
