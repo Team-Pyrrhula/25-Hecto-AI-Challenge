@@ -1,6 +1,6 @@
 pipeline:
   name: # required
-    module: 'base'
+    module: 'pipeline.base'
     class: 'CustomPipeline'
 
   flow: # required
@@ -21,8 +21,8 @@ pipeline:
 
     dataloader: # required
       name:
-        module: ...
-        class: ...
+        module: 'torch.utils.data'
+        class: 'DataLoader'
         hparams:
           batch_size: 64
     
@@ -36,7 +36,7 @@ pipeline:
           num_classes: 396
 
     loss: # optional
-      flag: True
+      flag: True # TODO: 지우기
       name:
         module: 'torch.nn'
         class: 'CrossEntropyLoss'
@@ -44,9 +44,9 @@ pipeline:
           ...
 
     optim: # optional
-      flag: True
+      flag: True # TODO: 지우기
       name:
-        module: 'torch.nn.optim'
+        module: 'torch.optim'
         class: 'SGD'
         hparams:
           lr: 0.0001
@@ -54,7 +54,7 @@ pipeline:
     scheduler: # optional
       flag: True
       name:
-        module: 'torch.nn.optim.lr_scheduler'
+        module: 'torch.optim.lr_scheduler'
         class: 'OneCycleLR'
         hparams:
           max_lr: 0.1
@@ -68,23 +68,23 @@ pipeline:
           ...
 
   run: # required
-    training: # optional
+    train: # optional
       flag: True
       hparams:
-        epochs: 100
+        epochs: 10
     
     validation: # optional
       flag: True
       hparams:
-        val_ratio: 0.2
+        test_size: 0.2
 
     inference: # optional
-      flag: True
+      flag: False
       hparams:
         ...
 
   log: # optional
-    flag: True
+    flag: False
     wandb_info:
       entity: 'nstalways'
       project: '25-Hecto-AI-Challenge'

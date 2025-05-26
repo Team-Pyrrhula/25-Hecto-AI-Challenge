@@ -1,7 +1,22 @@
+# external library
 import numpy as np
 import pandas as pd
 
 from sklearn.metrics import log_loss
+
+import torch
+
+
+def cal_accuracy(preds, targets):
+    return 100 * (torch.tensor(preds) == torch.tensor(targets)).sum().item() / len(targets)
+
+
+def cal_logloss(pred_probs, targets, labels):
+    return log_loss(
+        y_true=targets,
+        y_pred=pred_probs,
+        labels=list(range(len(labels)))
+    )
 
 
 def multiclass_log_loss(answer_df: pd.DataFrame, submission_df: pd.DataFrame):
