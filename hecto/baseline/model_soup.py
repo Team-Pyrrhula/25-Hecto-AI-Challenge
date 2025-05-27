@@ -109,9 +109,10 @@ if __name__ == "__main__":
     train_df, val_df = train_test_split(all_csv, test_size=0.2, random_state=config.seed, stratify=all_csv['label'])
 
     model = BaseModel(config, pretrain=False).to(config.device)
-    model_lists = os.listdir(args.model_save_path)
+    model_lists = sorted(os.listdir(args.model_save_path), key=lambda x: int(x.split('_')[0]))
+    print(model_lists)
 
-    model_soup_weight = model_soup(model_lists[-3:], args.model_save_path, config.device)
+    model_soup_weight = model_soup(model_lists[-5:], args.model_save_path, config.device)
     model.load_state_dict(model_soup_weight)
 
     val_criterion = getattr(losses, "CrossEntropyLoss")()
@@ -143,5 +144,5 @@ if __name__ == "__main__":
         print(f"[VAL LOSS] : {val_loss:.4f}")
         print(f"[MEAN VAL LOSS] : {val_loss / (len(val_dataloader) * config.val_batch_size):.4f}")
 
-    model_save_name = os.path.join(args.model_save_path, "top3_model_soup.pt")
+    model_save_name = os.path.join(args.model_save_path, "top5_model_soup.pt")
     torch.save(model.state_dict(), model_save_name)
