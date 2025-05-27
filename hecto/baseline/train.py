@@ -100,7 +100,7 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
     print(f"BEST VAL EPOCH : {best_val_log['best_epoch']}")
     print(f"BEST VAL F1 : {best_val_log['best_val_f1']}")
     print(f"BEST VAL ACC : {best_val_log['best_val_acc']}")
-    print(f"BEST VAL LOSS : {best_val_log['bast_val_loss']}")
+    print(f"BEST VAL LOSS : {best_val_log['best_val_loss']}")
     print("="*30)
 
 def do_val(epoch, model, val_dataloader, val_criterion, config, best_val_log, wandb):
