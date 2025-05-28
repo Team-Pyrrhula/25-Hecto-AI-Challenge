@@ -13,6 +13,7 @@ class TestConfig(BaseConfig):
                 model:str = 'timm/tf_efficientnetv2_s.in21k',
                 model_path:str = "base.pth",
                 class_num:int = 396,
+                deep_classifier:bool = False,
                 resize:int = 224,
                 transform:str = "BaseVal",
                 batch_size:int = 256,
@@ -32,6 +33,7 @@ class TestConfig(BaseConfig):
         self.model = model
         self.model_path = model_path
         self.class_num = class_num
+        self.deep_classifier = deep_classifier
         
         self.resize = resize
         self.transform = transform

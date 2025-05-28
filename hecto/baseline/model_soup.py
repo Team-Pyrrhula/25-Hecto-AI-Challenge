@@ -75,6 +75,7 @@ if __name__ == "__main__":
         seed=args.seed,
         model=args.model,
         class_num=args.class_num,
+        deep_classifier=args.deep_classifier,
         epochs=args.epochs,
         lr=args.lr,
         resize=args.resize,

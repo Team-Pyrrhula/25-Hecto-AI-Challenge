@@ -11,6 +11,7 @@ class TrainConfig(BaseConfig):
                 seed:int = 42,
                 model:str = 'timm/tf_efficientnetv2_s.in21k',
                 class_num:int = 396,
+                deep_classifier:bool = False,
                 epochs:int = 50,
                 lr:float = 0.0001,
                 resize:int = 224,
@@ -39,6 +40,7 @@ class TrainConfig(BaseConfig):
         # train setting
         self.model = model
         self.class_num = class_num
+        self.deep_classifier = deep_classifier
 
         self.epochs = epochs
         self.lr = lr

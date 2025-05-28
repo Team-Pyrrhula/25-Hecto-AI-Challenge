@@ -23,6 +23,7 @@ def train_parser_arguments():
     # TRAIN & VAL SETTING
     parser.add_argument("--model", type=str, default='timm/tf_efficientnetv2_s.in21k')
     parser.add_argument("--class_num", type=int, default=396)
+    parser.add_argument("--deep_classifier", action='store_true')
     parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--lr", type=float, default=0.0001)
     parser.add_argument("--resize", type=int, default=224)
@@ -64,6 +65,7 @@ def test_parser_arguments():
     parser.add_argument("--model", type=str, default='timm/tf_efficientnetv2_s.in21k')
     parser.add_argument("--model_path", type=str, default="base.pth")
     parser.add_argument("--class_num", type=int, default=396)
+    parser.add_argument("--deep_classifier", action='store_true')
     parser.add_argument("--resize", type=int, default=224)
     parser.add_argument("--transform", type=str, default='BaseTest')
     parser.add_argument("--batch_size", type=int, default=256)
@@ -99,6 +101,7 @@ def model_soup_parser_arguments():
     # TRAIN & VAL SETTING
     parser.add_argument("--model", type=str, default='timm/tf_efficientnetv2_s.in21k')
     parser.add_argument("--class_num", type=int, default=396)
+    parser.add_argument("--deep_classifier", action='store_true')
     parser.add_argument("--epochs", type=int, default=50)
     parser.add_argument("--lr", type=float, default=0.0001)
     parser.add_argument("--resize", type=int, default=224)
