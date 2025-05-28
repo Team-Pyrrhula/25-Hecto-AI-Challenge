@@ -209,7 +209,7 @@ def train():
         run_name = f'{config.model}_{config.time}'
         wandb_config = {key: value for key, value in config.__dict__.items() if not key.startswith('_')}
 
-        wandb.init(project="hecto", name=run_name, config=wandb_config)
+        wandb.init(project="hecto", name=run_name, config=wandb_config, dir=config.save_path)
 
     # label encoding
     le = LabelEncoder()
