@@ -59,6 +59,10 @@ class TrainConfig(BaseConfig):
         self.scheduler = scheduler
         self.scheduler_step_size = 5
         self.scheduler_gamma = 0.1
+        self.scheduler_T_0 = 10
+        self.scheduler_T_mult = 1
+        self.scheduler_T_max = 50
+        self.scheduler_eta_min = 1e-6
 
         self.mixup = mixup
         self.cutmix = cutmix

@@ -19,13 +19,10 @@ class BaseModel(nn.Module):
         
         if self.config.deep_classifier:
             self.classifier = nn.Sequential(
-                nn.Linear(self.feature_dim, 512),
-                nn.ReLU(),
-                nn.Dropout(0.3),
-                nn.Linear(512, 256),
-                nn.ReLU(),
-                nn.Dropout(0.3),
-                nn.Linear(256, config.class_num)
+                nn.Linear(self.feature_dim, 1000),
+                nn.BatchNorm1d(1000),
+                nn.Dropout(0.5),
+                nn.Linear(1000, config.class_num)
             )
         else:
             self.classifier = nn.Linear(self.feature_dim, config.class_num)

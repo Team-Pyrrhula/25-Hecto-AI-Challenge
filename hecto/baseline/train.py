@@ -242,11 +242,26 @@ def train():
     criterion = getattr(losses, config.criterion)()
     val_criterion = getattr(losses, "CrossEntropyLoss")()
     optimizer = getattr(optim, config.optimizer)(model.parameters(), config.lr)
-    scheduler = getattr(optim.lr_scheduler, config.scheduler)(
-        optimizer,
-        step_size = config.scheduler_step_size,
-        gamma = config.scheduler_gamma
-    )
+
+    if config.scheduler == 'StepLR':
+        scheduler = getattr(optim.lr_scheduler, config.scheduler)(
+            optimizer,
+            step_size = config.scheduler_step_size,
+            gamma = config.scheduler_gamma
+        )
+    elif config.scheduler == 'CosineAnnealingLR':
+        scheduler = getattr(optim.lr_scheduler, config.scheduler)(
+            optimizer,
+            T_max = config.scheduler_T_max,
+            eta_min = config.scheduler_eta_min
+        )
+    elif config.scheduler == 'CosineAnnealingWarmRestarts':
+        scheduler = getattr(optim.lr_scheduler, config.scheduler)(
+            optimizer,
+            T_0 = config.scheduler_T_0,
+            T_mult = config.scheduler_T_mult,
+            eta_min = config.scheduler_eta_min
+        )
     
     do_train(model, train_dataloader, val_dataloader, criterion, optimizer, scheduler, config, val_criterion, wandb)
     if config.wandb:
