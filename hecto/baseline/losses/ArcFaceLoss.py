@@ -4,7 +4,7 @@ import torch.nn.functional as F
 import math
 
 class ArcFaceLoss(nn.Module):
-    def __init__(self, in_features, out_features, s=30.0, m=0.50):
+    def __init__(self, in_features=1280, out_features=396, s=30.0, m=0.50):
         super().__init__()
         self.in_features = in_features
         self.out_features = out_features
