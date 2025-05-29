@@ -15,18 +15,30 @@ class ArcFaceLoss(nn.Module):
         nn.init.xavier_uniform_(self.weight)
         
     def forward(self, input, label):
+        # ensure weight is on the same device as input
+        weight = self.weight.to(input.device)
+        
         # normalize features and weights
-        cosine = F.linear(F.normalize(input), F.normalize(self.weight))
+        input_norm = F.normalize(input, p=2, dim=1)
+        weight_norm = F.normalize(weight, p=2, dim=1)
+        
+        # compute cosine similarity
+        cosine = torch.mm(input_norm, weight_norm.t())
+        
+        # clamp cosine to avoid numerical issues
+        cosine = torch.clamp(cosine, -1.0 + 1e-7, 1.0 - 1e-7)
+        
+        # compute sine
         sine = torch.sqrt(1.0 - torch.pow(cosine, 2))
         
         # cos(theta + m)
         phi = cosine * math.cos(self.m) - sine * math.sin(self.m)
         
-        # one-hot encoding - 수정된 부분
-        one_hot = torch.zeros_like(cosine)  # cosine과 같은 device/dtype 사용
+        # one-hot encoding
+        one_hot = torch.zeros_like(cosine)
         one_hot.scatter_(1, label.view(-1, 1).long(), 1)
         
-        # calculate output
+        # calculate output with margin applied only to target class
         output = (one_hot * phi) + ((1.0 - one_hot) * cosine)
         output *= self.s
         
