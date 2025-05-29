@@ -22,8 +22,8 @@ class ArcFaceLoss(nn.Module):
         # cos(theta + m)
         phi = cosine * math.cos(self.m) - sine * math.sin(self.m)
         
-        # one-hot encoding
-        one_hot = torch.zeros(cosine.size()).to(input.device)
+        # one-hot encoding - 수정된 부분
+        one_hot = torch.zeros_like(cosine)  # cosine과 같은 device/dtype 사용
         one_hot.scatter_(1, label.view(-1, 1).long(), 1)
         
         # calculate output
