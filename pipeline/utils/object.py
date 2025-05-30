@@ -27,15 +27,15 @@ def load_object(module: types.ModuleType, obj_name: str) -> Any:
         return
     
 
-def load_object_by_config(cfg: dict):
+def load_object_by_config(cfg: dict, obj_key: str = 'name'):
     """configuration data를 기반으로 object를 불러와 반환합니다.
 
     Args:
         cfg (dict): _description_
     """
     obj = load_object(
-        load_module(cfg['name']['module']),
-        cfg['name']['class']
+        load_module(cfg[obj_key]['module']),
+        cfg[obj_key]['class']
     )
 
     print(f"using >> {obj} <<")

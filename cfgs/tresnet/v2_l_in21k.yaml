@@ -1,0 +1,135 @@
+pipeline:
+  name: # required
+    module: 'pipeline.base'
+    class: 'CustomPipeline'
+
+  flow: # required
+    augmentation: # required
+      name:
+        module: 'pipeline.augmentation.timm_based.tresnet'
+        class: 'TResNetTransforms'
+        hparams:
+          model_name: "tresnet_v2_l.miil_in21k"
+          pretrained: True
+
+    dataset: # required
+      name:
+        module: 'pipeline.dataset.dacon_ver_timm'
+        class: 'CustomImgDataset'
+        hparams:
+          root_dir: './data'
+
+    sampler: # optional
+      flag: False
+      name:
+        module: 'pytorch_metric_learning.samplers'
+        class: 'MPerClassSampler'
+        hparams:
+          m: 16
+          # length_before_new_iter: 2560
+
+    miner: # optional
+      flag: False
+      name:
+        module: 'pytorch_metric_learning.miners'
+        class: 'TripletMarginMiner'
+        hparams:
+          margin: 0.2
+          type_of_triplets: 'semihard' # check
+
+    dataloader: # required
+      name:
+        module: 'torch.utils.data'
+        class: 'DataLoader'
+        hparams:
+          batch_size: 96
+    
+    model: # required
+      architecture:
+        name:
+          module: 'pipeline.model.architecture'
+          class: 'ImgClfArchitecture'
+          hparams:
+            use_embedding: False
+
+      backbone:
+        name:
+          module: 'pipeline.model.backbone.tresnet'
+          class: 'TResNet'
+          hparams:
+            model_name: "tresnet_v2_l.miil_in21k"
+            pretrained: True
+
+      classifier:
+        name:
+          module: 'pipeline.model.classifier'
+          class: 'MLPClassifier'
+          hparams:
+            hidden_size: [1000]
+            use_batchnorm: True
+            dropout_ratio: 0.5 # TODO: dropout ratio 낮춰서 다시 실험
+            num_classes: 396
+
+    loss: # optional
+      flag: True # TODO: 지우기
+      name:
+        module: 'torch.nn'
+        class: 'CrossEntropyLoss'
+        hparams:
+          ...
+
+    optim: # optional
+      flag: True # TODO: 지우기
+      name:
+        module: 'torch.optim'
+        class: 'SGD'
+        hparams:
+          lr: 0.0001
+
+    scheduler: # optional
+      flag: True # TODO: 지우기
+      name:
+        module: 'torch.optim.lr_scheduler'
+        class: 'OneCycleLR'
+        hparams:
+          max_lr: 0.1
+
+    metric: # optional
+      flag: True
+      name:
+        module: null
+        class: null
+        hparams:
+          null
+
+  run: # required
+    train: # optional
+      flag: True
+      hparams:
+        epochs: 50
+    
+    validation: # optional
+      flag: True
+      hparams:
+        test_size: 0.2
+
+    inference: # optional
+      flag: True
+      hparams:
+        model_name: null
+
+  log: # optional
+    flag: True
+    wandb_info:
+      entity: 'nstalways'
+      project: '25-Hecto-AI-Challenge'
+      dir: '../wandb'
+      notes: "TResNet_v2_l with batch_size 96"
+
+  save: # optional
+    flag: True
+    model_dir: './weights'
+    submission_dir: './submissions'
+
+  etc: # required
+    seed: 42

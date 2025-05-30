@@ -24,19 +24,16 @@ def main():
     # 사용자가 정의한 설정 파일을 불러옴
     cfg = load_cfg(args.cfg_path)['pipeline']
 
-    # 파이프라인 이름 파싱
-    pipe_name = args.cfg_path.split('/')[-1].split('.')[0]
+    # 그룹, 파이프라인 이름 파싱
+    parsed_name = args.cfg_path.split('/')
+    group_name = parsed_name[-2] # name of yaml parent dir
+    pipe_name = parsed_name[-1].split('.')[0] # name of yaml
 
     # 파이프라인 생성
     pipeline = load_object(
         load_module(cfg['name']['module']),
         cfg['name']['class']
-    )(cfg, pipe_name)
-
-    # # 파이프라인 생성
-    # pipeline = CustomPipeline(
-    #     cfg, args.cfg_path.split('/')[-1].split('.')[0]
-    #     )
+    )(cfg, group_name, pipe_name)
 
     # 파이프라인 실행
     pipeline.run()

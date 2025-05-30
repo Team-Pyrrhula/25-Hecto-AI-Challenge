@@ -1,0 +1,101 @@
+pipeline:
+  name: # required
+    module: 'pipeline.base'
+    class: 'CustomPipeline'
+
+  flow: # required
+    augmentation: # required
+      name:
+        module: 'pipeline.augmentation.timm_based.tresnet'
+        class: 'TResNetTransforms'
+        hparams:
+          model_name: "tresnet_m.miil_in21k"
+          pretrained: True
+
+    dataset: # required
+      name:
+        module: 'pipeline.dataset.dacon_ver_timm'
+        class: 'CustomImgDataset'
+        hparams:
+          root_dir: './data'
+
+    dataloader: # required
+      name:
+        module: 'torch.utils.data'
+        class: 'DataLoader'
+        hparams:
+          batch_size: 128
+    
+    model: # required
+      name:
+        module: 'pipeline.model.tresnet'
+        class: 'TResNet'
+        hparams:
+          model_name: "tresnet_m.miil_in21k"
+          pretrained: True
+          num_classes: 396
+          use_embedding: False
+
+    loss: # optional
+      flag: True # TODO: 지우기
+      name:
+        module: 'torch.nn'
+        class: 'CrossEntropyLoss'
+        hparams:
+          ...
+
+    optim: # optional
+      flag: True # TODO: 지우기
+      name:
+        module: 'torch.optim'
+        class: 'SGD'
+        hparams:
+          lr: 0.0001
+
+    scheduler: # optional
+      flag: True
+      name:
+        module: 'torch.optim.lr_scheduler'
+        class: 'OneCycleLR'
+        hparams:
+          max_lr: 0.1
+
+    metric: # optional
+      flag: True
+      name:
+        module: ...
+        class: ...
+        hparams:
+          ...
+
+  run: # required
+    train: # optional
+      flag: True
+      hparams:
+        epochs: 50
+    
+    validation: # optional
+      flag: True
+      hparams:
+        test_size: 0.2
+
+    inference: # optional
+      flag: True
+      hparams:
+        ...
+
+  log: # optional
+    flag: True
+    wandb_info:
+      entity: 'nstalways'
+      project: '25-Hecto-AI-Challenge'
+      dir: '../wandb'
+      notes: "TResNet with OneCycleLR, batch_size 128"
+
+  save: # optional
+    flag: True
+    model_dir: './weights'
+    submission_dir: './submissions'
+
+  etc: # required
+    seed: 42

@@ -25,11 +25,10 @@ from pipeline.utils.submission import make_submission_file
 from pipeline.metric.dacon import cal_accuracy, cal_logloss
 
 
-# TODO: triplet loss 도입
-# TODO: batch sampling + custom dataloader 구현
-# TODO: inference 메소드 분리하기
-class CustomPipeline:
-    def __init__(self, cfg: dict, pipe_name: str):
+# TODO: 이거 상속받아서 다른 파이프라인 구현할 수 있게 만들기..?
+# TODO: 구조 더 간단하게 수정하기
+class DefaultPipeline:
+    def __init__(self, cfg: dict, group_name: str, pipe_name: str):
         self.name_cfg, self.flow_cfg, self.run_cfg, \
             self.log_cfg, self.save_cfg, self.etc_cfg = split_cfg(cfg)
         
@@ -39,6 +38,7 @@ class CustomPipeline:
         # wandb init
         if self.log_cfg['flag'] == True:
             self.wandb_run = wandb.init(
+                group=group_name,
                 name=self.pipe_name,
                 config=cfg,
                 **self.log_cfg['wandb_info']
@@ -55,7 +55,16 @@ class CustomPipeline:
         self.build()
 
     def build(self, ):
-        """pipeline build
+        """기본 구조의 파이프라인을 생성하는 함수
+        
+        - step 0: augmentation 방식 정의 >> self.aug_obj
+        - step 1: dataset 정의 및 생성 >> self.tr_dataset, self.val_dataset
+        - step 2: sampler 정의 및 생성 [optional] >> self.sampler
+        - step 3: dataloader 정의 및 생성 >> self.tr_loader, self.val_loader
+        - step 4: model 정의 및 생성 >> self.model
+        - step 5: loss function 정의 및 생성 [optional] >> self.criterion
+        - step 6: optimizer 정의 및 생성 [optional] >> self.optimizer
+        - step 7: scheduler 정의 및 생성 [optional] >> self.scheduler
         """
         print("Pipeline을 생성합니다...")
         
@@ -67,16 +76,16 @@ class CustomPipeline:
 
         # step 1-0: dataset 정의
         dataset_obj = load_object_by_config(self.flow_cfg['dataset'])
-        
-        # step 1-1: dataset 생성
-        if self.run_cfg['train']['flag']:
-            tr_dir = os.path.join(
+
+        tr_dir = os.path.join(
                 self.flow_cfg['dataset']['name']['hparams']['root_dir'], 'train'
             )
-            full_dataset = dataset_obj(tr_dir)
-            targets = [label for _, label in full_dataset.samples]
-            self.cls_names = full_dataset.classes
-
+        full_dataset = dataset_obj(tr_dir)
+        targets = [label for _, label in full_dataset.samples]
+        self.cls_names = full_dataset.classes
+    
+        # step 1-1: dataset 생성
+        if self.run_cfg['train']['flag']:
             # 학습/검증 데이터셋 분리
             if self.run_cfg['validation']['flag']:
                 tr_idx, val_idx = train_test_split(
@@ -100,18 +109,32 @@ class CustomPipeline:
                 )
                 print(f">> count of train imgs: {len(targets)}")
 
-        # TODO: custom dataloader 추가
-        # step 2-0: dataloader 정의
+        # step 2: sampler 정의 및 생성 [optional]
+        if self.flow_cfg['sampler']['flag']:
+            sampler_obj = load_object_by_config(self.flow_cfg['sampler'])
+            self.sampler = sampler_obj(
+                labels=[i for i in range(len(self.cls_names))],
+                **self.flow_cfg['sampler']['name']['hparams']
+            )
+
+        # step 3-0: dataloader 정의
         dataloader_obj = load_object_by_config(self.flow_cfg['dataloader'])
 
-        # step 2-1: dataloader 생성
+        # step 3-1: dataloader 생성
         if self.run_cfg['train']['flag']:
-            # train
-            self.tr_loader = dataloader_obj(
-                self.tr_dataset,
-                shuffle=True,
-                **self.flow_cfg['dataloader']['name']['hparams']
-            )
+            if self.flow_cfg['sampler']['flag']:
+                # train
+                self.tr_loader = dataloader_obj(
+                    self.tr_dataset,
+                    sampler=self.sampler,
+                    **self.flow_cfg['dataloader']['name']['hparams']
+                )
+            else:
+                self.tr_loader = dataloader_obj(
+                    self.tr_dataset,
+                    shuffle=True,
+                    **self.flow_cfg['dataloader']['name']['hparams']
+                )
             # validation
             if self.run_cfg['validation']['flag']:
                 self.val_loader = dataloader_obj(
@@ -120,27 +143,29 @@ class CustomPipeline:
                     **self.flow_cfg['dataloader']['name']['hparams']
                 )
 
-        # step 3-0: model 정의
-        model_obj = load_object_by_config(self.flow_cfg['model'])
+        # step 4: model 정의 및 생성
+        architecture_obj = load_object_by_config(self.flow_cfg['model']['architecture'])
+        self.model = architecture_obj(
+            self.flow_cfg['model']['backbone'], 
+            self.flow_cfg['model']['classifier'],
+            **self.flow_cfg['model']['architecture']['name']['hparams']
+        ).to(self.device)
 
-        # step 3-1: model 생성
-        self.model = model_obj(
-            **self.flow_cfg['model']['name']['hparams']
-            ).to(self.device)
-
-        # step 4: loss function 정의 및 생성
+        # step 5: loss function 정의 및 생성 [optional]
         if self.flow_cfg['loss']['flag']:
             criterion_obj = load_object_by_config(self.flow_cfg['loss'])
-            self.criterion = criterion_obj() # TODO: loss function hparams 필요한 경우 추가
+            self.criterion = criterion_obj(
+                **self.flow_cfg['loss']['name']['hparams']
+            )
 
-        # step 5: optimizer 정의 및 생성
+        # step 6: optimizer 정의 및 생성 [optional]
         if self.flow_cfg['optim']['flag']:
             optimizer_obj = load_object_by_config(self.flow_cfg['optim'])
             self.optimizer = optimizer_obj(
                 self.model.parameters(), **self.flow_cfg['optim']['name']['hparams']
             )
 
-        # step 6: scheduler 정의
+        # step 7: scheduler 정의 [optional]
         if self.flow_cfg['scheduler']['flag']:
             scheduler_obj = load_object_by_config(self.flow_cfg['scheduler'])
             if self.flow_cfg['scheduler']['name']['class'] == 'OneCycleLR':
@@ -244,7 +269,7 @@ class CustomPipeline:
     
     # TODO: 나중에 inference.py로 분리하는 것 고려해보기
     # TODO: inference only >> pipe_name 주의하기
-    def inference(self, ):
+    def inference(self, model_name):
         print("<<< Inference >>>")
 
         tt_dir = os.path.join(
@@ -261,15 +286,16 @@ class CustomPipeline:
             batch_size=self.flow_cfg['dataloader']['name']['hparams']['batch_size']
         )
 
-        model = load_object_by_config(self.flow_cfg['model'])(
-            **self.flow_cfg['model']['name']['hparams']
+        architecture_obj = load_object_by_config(self.flow_cfg['model']['architecture'])
+        model = architecture_obj(
+            self.flow_cfg['model']['backbone'], 
+            self.flow_cfg['model']['classifier'],
+            **self.flow_cfg['model']['architecture']['name']['hparams']
         )
-        model.load_state_dict(
-            torch.load(
-                os.path.join(self.save_cfg['model_dir'], self.pipe_name + '.pth'),
-                map_location=self.device
-            )
-        )
+        model.load_state_dict(torch.load(
+            os.path.join(self.save_cfg['model_dir'], 
+                         self.pipe_name + '.pth' if not model_name else model_name + '.pth'), 
+                         map_location=self.device))
         model.to(self.device)
 
         # 추론
@@ -295,8 +321,10 @@ class CustomPipeline:
             pred_df,
             self.flow_cfg['dataset']['name']['hparams']['root_dir'],
             self.save_cfg['submission_dir'],
-            self.pipe_name + '.csv',
+            self.pipe_name + '.csv' if not model_name else model_name + '.csv',
         )
+
+    # TODO: resume 메소드 구현하기
     
     def run(self, ):
         """pipline 실행
@@ -353,7 +381,7 @@ class CustomPipeline:
 
         # inference
         if self.run_cfg['inference']['flag']:
-            self.inference()
+            self.inference(**self.run_cfg['inference']['hparams'])
         
         return
     

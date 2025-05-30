@@ -1,0 +1,135 @@
+pipeline:
+  name: # required
+    module: 'pipeline.metric_learning'
+    class: 'MetricLearningPipeline'
+
+  flow: # required
+    augmentation: # required
+      name:
+        module: 'pipeline.augmentation.timm_based.tresnet'
+        class: 'TResNetTransforms'
+        hparams:
+          model_name: "tresnet_m.miil_in21k"
+          pretrained: True
+
+    dataset: # required
+      name:
+        module: 'pipeline.dataset.dacon_ver_timm'
+        class: 'CustomImgDataset'
+        hparams:
+          root_dir: './data'
+    
+    sampler: # optional
+      flag: True
+      name:
+        module: 'pytorch_metric_learning.samplers'
+        class: 'MPerClassSampler'
+        hparams:
+          m: 4
+          # length_before_new_iter: 2560
+
+    miner: # optional
+      flag: True
+      name:
+        module: 'pytorch_metric_learning.miners'
+        class: 'TripletMarginMiner'
+        hparams:
+          margin: 0.2
+          type_of_triplets: 'semihard' # check
+
+    dataloader: # required
+      name:
+        module: 'torch.utils.data'
+        class: 'DataLoader'
+        hparams:
+          batch_size: 256 # check
+    
+    model: # required
+      name:
+        module: 'pipeline.model.tresnet'
+        class: 'TResNet'
+        hparams:
+          model_name: "tresnet_m.miil_in21k"
+          pretrained: True
+          num_classes: 396
+          use_embedding: True
+
+    loss: # optional
+      flag: True # TODO: 지우기
+      name:
+        module: 'torch.nn'
+        class: 'CrossEntropyLoss'
+        alpha: 1.0
+        hparams:
+          weight: null
+          size_average: null
+          ignore_index: -100
+          reduce: null
+          reduction: 'mean'
+          label_smoothing: 0.0
+      
+      # name2:
+      #   module: 'pytorch_metric_learning.losses'
+      #   class: 'TripletMarginLoss'
+      #   alpha: 1.0
+      #   hparams:
+      #     margin: 0.2
+      #     swap: False
+      #     smooth_loss: False
+      #     triplets_per_anchor: 'all'
+
+    optim: # optional
+      flag: True # TODO: 지우기
+      name:
+        module: 'torch.optim'
+        class: 'SGD'
+        hparams:
+          lr: 0.0001
+
+    scheduler: # optional
+      flag: True
+      name:
+        module: 'torch.optim.lr_scheduler'
+        class: 'OneCycleLR'
+        hparams:
+          max_lr: 0.1
+
+    metric: # optional
+      flag: True
+      name:
+        module: ...
+        class: ...
+        hparams:
+          ...
+
+  run: # required
+    train: # optional
+      flag: True
+      hparams:
+        epochs: 10
+    
+    validation: # optional
+      flag: True
+      hparams:
+        test_size: 0.2
+
+    inference: # optional
+      flag: True
+      hparams:
+        ...
+
+  log: # optional
+    flag: True
+    wandb_info:
+      entity: 'nstalways'
+      project: '25-Hecto-AI-Challenge'
+      dir: '../wandb'
+      notes: "TResNet optimizatino with CE + TripletMarginLoss, semi-hard mining"
+
+  save: # optional
+    flag: True
+    model_dir: './weights'
+    submission_dir: './submissions'
+
+  etc: # required
+    seed: 42

@@ -2,7 +2,6 @@ import torch.nn as nn
 import torchvision.models as models
 
 
-# TODO: backbone / MLP classifier로 분리
 class BaseModel(nn.Module):
     """데이콘 기본 제공 모델"""
     def __init__(self, num_classes):
