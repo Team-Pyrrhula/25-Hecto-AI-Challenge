@@ -28,4 +28,3 @@ from .OHEMFocalLoss import OHEMFocalLoss
 from .NTXentLoss import NTXentLoss
 from .MixupLoss import MixupLoss
 from .CutMixLoss import CutMixLoss
-from .ArcFaceLoss import ArcFaceLoss

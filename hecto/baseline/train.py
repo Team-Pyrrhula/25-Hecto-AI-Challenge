@@ -182,6 +182,7 @@ def train():
         model=args.model,
         class_num=args.class_num,
         deep_classifier=args.deep_classifier,
+        arcface=args.arcface,
         epochs=args.epochs,
         lr=args.lr,
         resize=args.resize,

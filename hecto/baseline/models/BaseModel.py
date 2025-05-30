@@ -1,6 +1,9 @@
 import torch.nn as nn
 import timm
 
+from .ArcMarginProduct import ArcMarginProduct
+
+
 class BaseModel(nn.Module):
     def __init__(self,
                  config,
@@ -23,6 +26,11 @@ class BaseModel(nn.Module):
                 nn.BatchNorm1d(1000),
                 nn.Dropout(0.5),
                 nn.Linear(1000, config.class_num)
+            )
+        elif self.config.arcface:
+            self.classifier = ArcMarginProduct(
+                in_features=self.feature_dim,
+                out_features=self.config.class_num
             )
         else:
             self.classifier = nn.Linear(self.feature_dim, config.class_num)

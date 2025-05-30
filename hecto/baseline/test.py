@@ -31,6 +31,7 @@ def test():
         model_path=args.model_path,
         class_num=args.class_num,
         deep_classifier=args.deep_classifier,
+        arcface=args.arcface,
         resize=args.resize,
         transform=args.transform,
         batch_size=args.batch_size,
