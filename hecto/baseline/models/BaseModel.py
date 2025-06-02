@@ -1,8 +1,7 @@
 import torch.nn as nn
 import timm
 
-from .ArcMarginProduct import ArcMarginProduct
-
+from .CenterLoss import CenterLoss
 
 class BaseModel(nn.Module):
     def __init__(self,
@@ -19,6 +18,12 @@ class BaseModel(nn.Module):
         )
 
         self.feature_dim = self.encoder.num_features
+
+        if self.config.centerloss:
+            self.centerloss = CenterLoss(
+                num_classes=self.config.class_num,
+                feat_dim=self.feature_dim
+            )
         
         if self.config.deep_classifier:
             self.classifier = nn.Sequential(
@@ -27,15 +32,15 @@ class BaseModel(nn.Module):
                 nn.Dropout(0.5),
                 nn.Linear(1000, config.class_num)
             )
-        elif self.config.arcface:
-            self.classifier = ArcMarginProduct(
-                in_features=self.feature_dim,
-                out_features=self.config.class_num
-            )
         else:
             self.classifier = nn.Linear(self.feature_dim, config.class_num)
 
-    def forward(self, x):
+    def forward(self, x, labels=None):
         feat = self.encoder(x)              # [B, D]
         class_logits = self.classifier(feat)  # [B, class_num]
+
+        if self.config.centerloss and labels is not None:
+            center_loss = self.centerloss(feat, labels)
+            return (class_logits, center_loss)
+        
         return class_logits

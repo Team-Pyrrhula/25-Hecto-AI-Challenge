@@ -21,8 +21,8 @@ def train_parser_arguments():
     parser.add_argument("--seed", type=int, default=42)
 
     # MODEL SETTING
-    parser.add_argument("--arcface", action='store_true')
     parser.add_argument("--deep_classifier", action='store_true')
+    parser.add_argument("--centerloss", action='store_true')
 
     # TRAIN & VAL SETTING
     parser.add_argument("--model", type=str, default='timm/tf_efficientnetv2_s.in21k')
@@ -66,8 +66,8 @@ def test_parser_arguments():
 
     # MODEL SETTING
     parser.add_argument("--deep_classifier", action='store_true')
-    parser.add_argument("--arcface", action='store_true')
-
+    parser.add_argument("--centerloss", action='store_true')
+    
     # TEST SETTING
     parser.add_argument("--model", type=str, default='timm/tf_efficientnetv2_s.in21k')
     parser.add_argument("--model_path", type=str, default="base.pth")
@@ -106,8 +106,8 @@ def model_soup_parser_arguments():
     parser.add_argument("--seed", type=int, default=42)
 
     # MODEL SETTING
-    parser.add_argument("--arcface", action='store_true')
     parser.add_argument("--deep_classifier", action='store_true')
+    parser.add_argument("--centerloss", action='store_true')
 
     # TRAIN & VAL SETTING
     parser.add_argument("--model", type=str, default='timm/tf_efficientnetv2_s.in21k')

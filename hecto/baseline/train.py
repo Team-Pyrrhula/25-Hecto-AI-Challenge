@@ -59,9 +59,16 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
                 imgs, target_a, target_b, lam = mixup_transform(imgs, label)
 
             optimizer.zero_grad()
-            out = model(imgs)
+            if (config.centerloss):
+                out, centerloss = model(imgs, label)
+            else:
+                out = model(imgs)
+
             if (flag == 'base'):
-                loss = criterion(out, label)
+                if config.centerloss:
+                    loss = criterion(out, label) + 0.005 * centerloss
+                else:
+                    loss = criterion(out, label)
             elif (flag == 'cutmix'):
                 loss = cutmix_criterion(out, target_a, target_b, lam)
             else:
@@ -182,7 +189,7 @@ def train():
         model=args.model,
         class_num=args.class_num,
         deep_classifier=args.deep_classifier,
-        arcface=args.arcface,
+        centerloss=args.centerloss,
         epochs=args.epochs,
         lr=args.lr,
         resize=args.resize,

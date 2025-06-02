@@ -12,7 +12,7 @@ class TrainConfig(BaseConfig):
                 model:str = 'timm/tf_efficientnetv2_s.in21k',
                 class_num:int = 396,
                 deep_classifier:bool = False,
-                arcface:bool = False,
+                centerloss:bool = False,
                 epochs:int = 50,
                 lr:float = 0.0001,
                 resize:int = 224,
@@ -41,10 +41,9 @@ class TrainConfig(BaseConfig):
         # train setting
         self.model = model
         self.class_num = class_num
+        self.centerloss = centerloss
         
         self.deep_classifier = deep_classifier
-        self.arcface = arcface
-
         self.epochs = epochs
         self.lr = lr
         self.resize = resize

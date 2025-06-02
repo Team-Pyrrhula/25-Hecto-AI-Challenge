@@ -65,9 +65,10 @@ def run_gradcam_batch(model_path):
     val_dataloader = DataLoader(val_dataset, batch_size=config.val_batch_size, shuffle=False)
 
     model.eval()
-    
     # 타겟 레이어 설정
-    target_layer = model.model.blocks[-1][-1].conv_pwl
+    #target_layer = model.encoder.blocks[-1][-1].conv_pwl
+    target_layer = model.encoder.stages[3].blocks[2]
+    print(target_layer)
 
     print(f"Target layer: {target_layer}")
     print(f"Processing with batch size: {config.val_batch_size}")
@@ -308,5 +309,5 @@ def create_batch_summary(gradcam_save_dir, class_names):
 
 if __name__ == "__main__":
 
-    model_path = "../save/2025_05_23_22_51/models/21_7.6801.pt"
+    model_path = "../save/2025_05_27_07_36/models/29_4.4662.pt"
     run_gradcam_batch(model_path)

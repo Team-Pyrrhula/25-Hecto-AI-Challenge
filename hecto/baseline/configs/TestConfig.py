@@ -14,7 +14,7 @@ class TestConfig(BaseConfig):
                 model_path:str = "base.pth",
                 class_num:int = 396,
                 deep_classifier:bool = False,
-                arcface:bool = False,
+                centerloss:bool = False,
                 resize:int = 224,
                 transform:str = "BaseVal",
                 batch_size:int = 256,
@@ -31,7 +31,7 @@ class TestConfig(BaseConfig):
         self.label_encoder_path = label_encoder_path
         
         self.deep_classifier = deep_classifier
-        self.arcface = arcface
+        self.centerloss = centerloss
 
         # test setting
         self.model = model
