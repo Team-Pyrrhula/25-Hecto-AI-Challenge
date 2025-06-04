@@ -3,11 +3,6 @@ from .BaseTrain import BaseTrain
 import albumentations as A
 from albumentations.pytorch import ToTensorV2
 
-"""
-- Crop 비율 증가
-- CutOut 추가
-"""
-
 class BaseAug4(BaseTrain):
     def __init__(
             self,
@@ -35,7 +30,7 @@ class BaseAug4(BaseTrain):
                     ),
                     A.RandomResizedCrop(
                         size=(self.config.resize, self.config.resize),
-                        scale=(0.25, 1.0),
+                        scale=(0.8, 1.0),
                     ),
                 ]),
                 A.Resize(self.config.resize, self.config.resize),
@@ -45,14 +40,6 @@ class BaseAug4(BaseTrain):
                     A.RandomBrightnessContrast(p=1.0),
                     A.ColorJitter(p=1.0),
                 ], p=self.aug_prob),
-                A.OneOf([
-                    A.GaussianBlur(blur_limit=(3, 7), p=1.0),
-                    A.MotionBlur(blur_limit=(3, 7), p=1.0),
-                ], p=self.aug_prob * 0.5),
-                A.OneOf([
-                    A.GaussNoise(p=1.0),
-                    A.ISONoise(p=1.0),
-                ], p=self.aug_prob * 0.3),
                 A.Affine(scale=(0.9, 1.1), translate_percent=(-0.1, 0.1), rotate=(-15, 15), p=self.aug_prob),
                 A.Normalize(mean=mean, std=std),
                 ToTensorV2()
