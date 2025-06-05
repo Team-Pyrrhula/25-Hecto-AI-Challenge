@@ -28,8 +28,6 @@ class TrainConfig(BaseConfig):
                 scheduler:str = 'StepLR',
                 weight_sampler:bool = False,
                 wandb:bool = False,
-                cutmix:bool = False,
-                mixup:bool = False,
                 ):
         super().__init__(base_path=base_path,
                          data_path=data_path,
@@ -65,9 +63,6 @@ class TrainConfig(BaseConfig):
         self.scheduler_T_mult = 1
         self.scheduler_T_max = 50
         self.scheduler_eta_min = 1e-6
-
-        self.mixup = mixup
-        self.cutmix = cutmix
 
         self.weight_sampler = weight_sampler
 

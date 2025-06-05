@@ -40,6 +40,14 @@ class BaseGrid(BaseTrain):
                     A.ColorJitter(p=1.0),
                 ], p=self.aug_prob),
                 A.OneOf([
+                    A.GaussianBlur(blur_limit=(3, 7), p=1.0),
+                    A.MotionBlur(blur_limit=(3, 7), p=1.0),
+                ], p=self.aug_prob * 0.5),
+                A.OneOf([
+                    A.GaussNoise(p=1.0),
+                    A.ISONoise(p=1.0),
+                ], p=self.aug_prob * 0.3),
+                A.OneOf([
                     # 세밀한 격자 (연식의 미세한 차이 학습)
                     A.GridDropout(
                         ratio=0.2,

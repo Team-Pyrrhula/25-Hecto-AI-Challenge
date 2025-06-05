@@ -2,12 +2,10 @@ from utils import train_parser_arguments, seed_fix, make_train_csv
 from configs import TrainConfig
 from datasets import TrainDataset
 from models import BaseModel
-from transforms import Mixup, CutMix
-from losses import MixupLoss, CutMixLoss
-import transforms 
 import losses
 
 import sys
+import numpy as np
 from sklearn.model_selection import train_test_split
 from sklearn.metrics import f1_score, accuracy_score
 from sklearn.preprocessing import LabelEncoder
@@ -34,21 +32,6 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
         'best_val_loss' : sys.maxsize,
         'best_epoch': 0
     }
-    # 추가 augmentation 
-    extra_transform_list = ['base']
-    if (config.cutmix):
-        extra_transform_list.append('cutmix')
-        cutmix_transform = CutMix()
-        cutmix_criterion = CutMixLoss(criterion)
-    if (config.mixup):
-        extra_transform_list.append('mixup')
-        mixup_transform = Mixup()
-        mixup_criterion = MixupLoss(criterion)
-
-    if (config.cutmix or config.mixup):
-        transform = getattr(transforms, config.transform, None)
-    else:
-        transform = None
 
     for epoch in range(epochs):
         model.train()
@@ -58,29 +41,17 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
         for idx, batch in enumerate(tqdm(train_dataloader, desc=f"Epoch {epoch + 1} / {epochs}", leave=False)):
             imgs, label = batch['image'].to(config.device), batch['label'].to(config.device)
 
-            flag = random.choice(extra_transform_list)
-            if (flag == 'cutmix'):
-                imgs, target_a, target_b, lam = cutmix_transform(imgs, label)
-            elif (flag == 'mixup'):
-                imgs, target_a, target_b, lam = mixup_transform(imgs, label)
-            elif (flag == 'base' and transform is not None):
-                imgs = transform(imgs)
-
             optimizer.zero_grad()
             if (config.centerloss):
                 out, centerloss = model(imgs, label)
             else:
                 out = model(imgs)
 
-            if (flag == 'base'):
-                if config.centerloss:
-                    loss = criterion(out, label) + 0.005 * centerloss
-                else:
-                    loss = criterion(out, label)
-            elif (flag == 'cutmix'):
-                loss = cutmix_criterion(out, target_a, target_b, lam)
+            if config.centerloss:
+                loss = criterion(out, label) + 0.005 * centerloss
             else:
-                loss = mixup_criterion(out, target_a, target_b, lam)
+                loss = criterion(out, label)
+
             loss.backward()
             optimizer.step()
 
@@ -213,8 +184,6 @@ def train():
         scheduler=args.scheduler,
         weight_sampler=bool(args.weight_sampler),
         wandb=args.wandb,
-        cutmix=args.cutmix,
-        mixup=args.mixup
     )
 
     config.print_config()

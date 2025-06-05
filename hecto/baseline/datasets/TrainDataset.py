@@ -3,7 +3,6 @@ from PIL import Image
 import transforms
 import os
 import numpy as np
-import random
 
 class TrainDataset(Dataset):
     def __init__(self,
@@ -19,10 +18,7 @@ class TrainDataset(Dataset):
         self.labels = self.df['label'].values
 
         if mode == 'train':
-            if self.config.cutmix or self.config.mixup:
-                self.transform = getattr(transforms, "BaseTrain", None)
-            else:
-                self.transform = getattr(transforms, self.config.transform, None)
+            self.transform = getattr(transforms, self.config.transform, None)
         elif mode == 'val':
             self.transform = getattr(transforms, self.config.val_transform, None)
 
