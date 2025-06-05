@@ -1,6 +1,7 @@
 from .BaseTrain import BaseTrain
 from .BaseTest import BaseTest
 from .BaseVal import BaseVal
+from .BaseVal2 import BaseVal2
 from .BaseAug import BaseAug
 from .BaseAug2 import BaseAug2
 from .BaseAug3 import BaseAug3
