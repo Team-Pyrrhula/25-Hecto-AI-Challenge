@@ -19,7 +19,10 @@ class TrainDataset(Dataset):
         self.labels = self.df['label'].values
 
         if mode == 'train':
-            self.transform = getattr(transforms, self.config.transform, None)
+            if self.config.cutmix or self.config.mixup:
+                self.transform = getattr(transforms, "BaseTrain", None)
+            else:
+                self.transform = getattr(transforms, self.config.transform, None)
         elif mode == 'val':
             self.transform = getattr(transforms, self.config.val_transform, None)
 

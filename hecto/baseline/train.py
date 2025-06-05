@@ -4,6 +4,7 @@ from datasets import TrainDataset
 from models import BaseModel
 from transforms import Mixup, CutMix
 from losses import MixupLoss, CutMixLoss
+import transforms 
 import losses
 
 import sys
@@ -44,6 +45,11 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
         mixup_transform = Mixup()
         mixup_criterion = MixupLoss(criterion)
 
+    if (config.cutmix or config.mixup):
+        transform = getattr(transforms, config.transform, None)
+    else:
+        transform = None
+
     for epoch in range(epochs):
         model.train()
         train_loss = 0.0
@@ -57,6 +63,8 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
                 imgs, target_a, target_b, lam = cutmix_transform(imgs, label)
             elif (flag == 'mixup'):
                 imgs, target_a, target_b, lam = mixup_transform(imgs, label)
+            elif (flag == 'base' and transform is not None):
+                imgs = transform(imgs)
 
             optimizer.zero_grad()
             if (config.centerloss):
