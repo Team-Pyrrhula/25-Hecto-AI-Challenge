@@ -183,6 +183,7 @@ def train():
         scheduler=args.scheduler,
         weight_sampler=bool(args.weight_sampler),
         wandb=args.wandb,
+        mosaic=args.mosaic
     )
 
     config.print_config()

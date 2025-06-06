@@ -16,6 +16,7 @@ class TrainConfig(BaseConfig):
                 epochs:int = 50,
                 lr:float = 0.0001,
                 resize:int = 224,
+                mosaic:bool = False,
                 val_per:float = 0.2,
                 train_transform:str = "BaseTrain",
                 val_transform:str = "BaseVal",
@@ -65,6 +66,8 @@ class TrainConfig(BaseConfig):
         self.scheduler_eta_min = 1e-6
 
         self.weight_sampler = weight_sampler
+
+        self.mosaic = mosaic
 
         self.wandb = wandb
 
