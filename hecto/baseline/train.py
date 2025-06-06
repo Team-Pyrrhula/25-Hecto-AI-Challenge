@@ -36,12 +36,10 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
         model.train()
         train_loss = 0.0
         train_preds = []
-        optimizer.zero_grad()
-        accumulated_samples = 0  # 누적 샘플 수 
-
         for idx, batch in enumerate(tqdm(train_dataloader, desc=f"Epoch {epoch + 1} / {epochs}", leave=False)):
             imgs, label = batch['image'].to(config.device), batch['label'].to(config.device)
-            batch_size = imgs.size(0)
+
+            optimizer.zero_grad()
             if (config.centerloss):
                 out, centerloss = model(imgs, label)
             else:
@@ -52,29 +50,15 @@ def do_train(model, train_dataloader, val_dataloader, criterion, optimizer, sche
             else:
                 loss = criterion(out, label)
 
-            loss_scaled = loss * (batch_size / config.class_num)
-            loss_scaled.backward()
-            
-            train_loss += loss.item()  # 원본 loss 값 저장
-            accumulated_samples += batch_size
-
-            accumulated_samples += batch_size
-
-            if accumulated_samples >= config.class_num:
-                optimizer.step()
-                optimizer.zero_grad()
-                accumulated_samples = 0  # 리셋
+            train_loss += loss.item()  
+            loss.backward()
+            optimizer.step()
             
             preds = torch.argmax(F.softmax(out, dim=1), dim=1)
             train_preds.extend(preds.cpu().numpy())
         
             if (idx+1) % config.logging_iter == 0:
                 print(f"[TRAIN LOSSES] : {train_loss / ((idx+1) * config.batch_size):.4f}")
-
-        # 남은 샘플
-        if accumulated_samples > 0:
-            optimizer.step()
-            optimizer.zero_grad()
 
         gc.collect()
         torch.cuda.empty_cache()  # CUDA 캐시 비우기
