@@ -1,0 +1,157 @@
+pipeline:
+  name: # required
+    module: 'pipeline.metric_learning'
+    class: 'MetricLearningPipeline'
+
+  flow: # required
+    augmentation: # required
+      name:
+        module: 'pipeline.augmentation.albumentations_based.vit'
+        class: 'GoogleViTTransforms'
+        hparams:
+          model_name: null
+
+    dataset: # required
+      name:
+        module: 'pipeline.dataset.dacon_ver_albu'
+        class: 'CustomImgDataset'
+        hparams:
+          root_dir: './data'
+
+    sampler: # optional
+      flag: False
+      name:
+        module: 'pytorch_metric_learning.samplers'
+        class: 'MPerClassSampler'
+        hparams:
+          m: 16
+          # length_before_new_iter: 2560
+
+    miner: # optional
+      flag: False
+      name:
+        module: 'pytorch_metric_learning.miners'
+        class: 'TripletMarginMiner'
+        hparams:
+          margin: 0.2
+          type_of_triplets: 'semihard' # check
+
+    dataloader: # required
+      name:
+        module: 'torch.utils.data'
+        class: 'DataLoader'
+        hparams:
+          batch_size: 96
+    
+    model: # required
+      architecture:
+        name:
+          module: 'pipeline.model.architecture'
+          class: 'ImgClfArchitecture'
+          hparams:
+            use_embedding: True
+
+      backbone:
+        name:
+          module: 'pipeline.model.backbone.vit'
+          class: 'GoogleViT'
+          hparams:
+            model_name: "google/vit-base-patch16-224"
+
+      classifier:
+        name:
+          module: 'pipeline.model.classifier'
+          class: 'MLPClassifier'
+          hparams:
+            hidden_size: []
+            use_batchnorm: False
+            dropout_ratio: 0.0
+            num_classes: 396
+
+    loss: # optional
+      flag: True
+      name:
+        module: 'torch.nn'
+        class: 'CrossEntropyLoss'
+        hparams:
+          weight: null
+          size_average: null
+          ignore_index: -100
+          reduce: null
+          reduction: 'mean'
+          label_smoothing: 0.0
+
+      name2:
+        module: 'pytorch_metric_learning.losses'
+        class: 'SoftTripleLoss'
+        alpha: 1.0
+        hparams:
+          num_classes: 396
+          centers_per_class: 10
+          la: 20
+          gamma: 0.1
+          margin: 0.01
+
+    optim: # optional
+      flag: True
+      name:
+        module: 'torch.optim'
+        class: 'AdamW'
+        hparams:
+          lr: 0.000009
+          weight_decay: 0.05
+
+      name2:
+        module: 'torch.optim'
+        class: 'AdamW'
+        hparams:
+          lr: 0.000009
+
+    scheduler: # optional
+      flag: False
+      name:
+        module: 'torch.optim.lr_scheduler'
+        class: 'OneCycleLR'
+        hparams:
+          max_lr: 0.00001
+          pct_start: 0.1
+
+    metric: # optional
+      flag: True
+      name:
+        module: null
+        class: null
+        hparams:
+          null
+
+  run: # required
+    train: # optional
+      flag: True
+      hparams:
+        epochs: 50
+    
+    validation: # optional
+      flag: True
+      hparams:
+        test_size: 0.2
+
+    inference: # optional
+      flag: True
+      hparams:
+        model_name: null
+
+  log: # optional
+    flag: True
+    wandb_info:
+      entity: 'nstalways'
+      project: '25-Hecto-AI-Challenge'
+      dir: '../wandb'
+      notes: "google/vit-base-patch16-224 with SoftTripleLoss"
+
+  save: # optional
+    flag: True
+    model_dir: './weights'
+    submission_dir: './submissions'
+
+  etc: # required
+    seed: 42

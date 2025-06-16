@@ -3,8 +3,10 @@ import timm
 
 
 class TResNet(nn.Module):
-    def __init__(self, model_name, pretrained):
+    def __init__(self, model_name, pretrained, do_pooling=True):
         super(TResNet, self).__init__()
+        self.do_pooling = do_pooling
+        
         model = timm.create_model(
             model_name, pretrained
         )
@@ -16,7 +18,13 @@ class TResNet(nn.Module):
         self.embedding_dim = model.head.fc.in_features
 
         # set pooling if necessary
-        self.pooling = model.head.global_pool
+        if self.do_pooling:
+            self.pooling = model.head.global_pool
 
     def forward(self, x):
-        return self.pooling(self.backbone(x))
+        outs = self.backbone(x)
+
+        if self.do_pooling:
+            return self.pooling(outs)
+        else:
+            return outs

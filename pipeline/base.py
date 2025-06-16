@@ -25,8 +25,6 @@ from pipeline.utils.submission import make_submission_file
 from pipeline.metric.dacon import cal_accuracy, cal_logloss
 
 
-# TODO: 이거 상속받아서 다른 파이프라인 구현할 수 있게 만들기..?
-# TODO: 구조 더 간단하게 수정하기
 class DefaultPipeline:
     def __init__(self, cfg: dict, group_name: str, pipe_name: str):
         self.name_cfg, self.flow_cfg, self.run_cfg, \
@@ -203,11 +201,8 @@ class DefaultPipeline:
             _, preds = torch.max(outputs, dim=1)
             probs = F.softmax(outputs, dim=1)
 
-            probs = probs / probs.sum(dim=1, keepdims=True)
-            probs = np.clip(probs.detach().cpu().numpy(), 1e-15, 1 - 1e-15)
-
             all_preds.extend(preds.detach().cpu().numpy())
-            all_probs.extend(probs)
+            all_probs.extend(probs.detach().cpu().numpy())
             all_labels.extend(labels.detach().cpu().numpy())
 
             # TODO: step마다 scheduling하는 스케줄러 종류 추가하기

@@ -1,20 +1,20 @@
 pipeline:
   name: # required
-    module: 'pipeline.base'
-    class: 'CustomPipeline'
+    module: 'pipeline.metric_learning'
+    class: 'MetricLearningPipeline'
 
   flow: # required
     augmentation: # required
       name:
-        module: 'pipeline.augmentation.transformers_based.vit'
-        class: 'GoogleVitTransforms'
+        module: 'pipeline.augmentation.albumentations_based.tresnet'
+        class: 'TResNetTransforms_V2'
         hparams:
-          model_name: "google/vit-base-patch16-224"
+          model_name: "tresnet_v2_l.miil_in21k"
+          pretrained: True
 
-    # TODO: CHECK!!!!!!!!!!!!!!!!!!!!!!
     dataset: # required
       name:
-        module: 'pipeline.dataset.dacon_ver_tf'
+        module: 'pipeline.dataset.dacon_ver_albu'
         class: 'CustomImgDataset'
         hparams:
           root_dir: './data'
@@ -48,9 +48,9 @@ pipeline:
       architecture:
         name:
           module: 'pipeline.model.architecture'
-          class: 'ImgClfArchitecture'
+          class: 'ImgClfArchitecture_SWP'
           hparams:
-            use_embedding: False
+            use_embedding: True
 
       backbone:
         name:
@@ -60,31 +60,64 @@ pipeline:
             model_name: "tresnet_v2_l.miil_in21k"
             pretrained: True
 
+        name2:
+          module: 'pipeline.model.swp'
+          class: 'SWPBlock'
+          hparams:
+            h: 7
+            w: 7
+            num_masks: 9
+            stddev: 0.005
+            hidden_size: 2048
+            dropout_ratio: 0.5
+
       classifier:
         name:
           module: 'pipeline.model.classifier'
           class: 'MLPClassifier'
           hparams:
-            hidden_size: [1000]
+            hidden_size: [1024]
             use_batchnorm: True
-            dropout_ratio: 0.5 # TODO: dropout ratio 낮춰서 다시 실험
+            dropout_ratio: 0.5
             num_classes: 396
 
     loss: # optional
-      flag: True # TODO: 지우기
+      flag: True
       name:
         module: 'torch.nn'
         class: 'CrossEntropyLoss'
         hparams:
-          ...
+          weight: null
+          size_average: null
+          ignore_index: -100
+          reduce: null
+          reduction: 'mean'
+          label_smoothing: 0.0
+      
+      name2:
+        module: 'pytorch_metric_learning.losses'
+        class: 'SoftTripleLoss'
+        alpha: 1.0
+        hparams:
+          num_classes: 396
+          centers_per_class: 10
+          la: 20
+          gamma: 0.1
+          margin: 0.01
 
     optim: # optional
-      flag: True # TODO: 지우기
+      flag: True
       name:
         module: 'torch.optim'
         class: 'SGD'
         hparams:
           lr: 0.0001
+
+      name2:
+        module: 'torch.optim'
+        class: 'SGD'
+        hparams:
+          lr: 0.001
 
     scheduler: # optional
       flag: True
@@ -124,7 +157,7 @@ pipeline:
       entity: 'nstalways'
       project: '25-Hecto-AI-Challenge'
       dir: '../wandb'
-      notes: "TResNet_v2_l with batch_size 96"
+      notes: "new augmentation v2"
 
   save: # optional
     flag: True

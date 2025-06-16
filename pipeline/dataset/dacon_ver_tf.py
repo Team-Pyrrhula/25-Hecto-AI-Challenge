@@ -3,8 +3,6 @@ from PIL import Image
 from torch.utils.data import Dataset
 
 
-
-# TODO: CHECK!!!!!!!!!!!!!!!!!!!!!! 
 class CustomImgDataset(Dataset):
     """데이콘에서 제공한 기본 데이터셋 클래스
     (transformers.AutoFeatureExtractor 호환)

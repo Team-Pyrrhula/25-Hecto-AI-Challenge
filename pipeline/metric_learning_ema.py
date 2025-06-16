@@ -3,12 +3,11 @@ import os
 from tqdm import tqdm
 
 # external library
-
 import torch
 import torch.nn.functional as F
+from torch.optim.swa_utils import AveragedModel, get_ema_multi_avg_fn, update_bn
 
-from pytorch_metric_learning.losses import SoftTripleLoss
-from pytorch_metric_learning.regularizers import SparseCentersRegularizer
+from pytorch_metric_learning.regularizers import LpRegularizer, SparseCentersRegularizer
 
 import numpy as np
 import pandas as pd
@@ -20,57 +19,72 @@ from pipeline.utils.object import load_object_by_config
 from pipeline.utils.submission import make_submission_file
 from pipeline.metric.dacon import cal_accuracy, cal_logloss
 
-# TODO: 상수 조정
-# SoftTripleLoss Alpha
-STL_ALPHA = 1.0
 
-
-# TODO: 상속하는 방식으로 구현했을 때 정상적으로 동작하는지 확인하기
-class MetricLearningPipeline(DefaultPipeline):
+class MetricLearningWithEMAPipeline(DefaultPipeline):
     def __init__(self, cfg: dict, group_name: str, pipe_name: str):
-        super(MetricLearningPipeline, self).__init__(
+        super(MetricLearningWithEMAPipeline, self).__init__(
             cfg, group_name, pipe_name
         )
+
+        self.build_for_SoftTripleLoss()
+        self.build_for_ema()
 
     def build_for_SoftTripleLoss(self, ):
         """SoftTripleLoss를 적용하기 위해 필요한 모듈을 추가로 빌드하는 함수
         """
-        # TODO: hparams 조정해보기
         # DefaultPipeline에 SoftTripleLoss 추가
-        self.soft_triple_loss = SoftTripleLoss(
-            num_classes=396,
-            embedding_size=2048,
-            centers_per_class=10,
-            la=20, gamma=0.1, margin=0.01,
-            weight_regularizer=SparseCentersRegularizer( # TODO: regularizer 추가해서 실험 (아직 실험 안해봄)
-                num_classes=396, centers_per_class=10
-            )
-        ).to(self.device)
+        self.soft_triple_loss = load_object_by_config(
+            self.flow_cfg['loss'], obj_key='name2'
+            )(
+                weight_regularizer=SparseCentersRegularizer(num_classes=396, centers_per_class=10),
+                embedding_size=self.model.backbone.embedding_dim,
+                **self.flow_cfg['loss']['name2']['hparams']
+            ).to(self.device)
+        self.stl_alpha = self.flow_cfg['loss']['name2']['alpha']
 
-        # TODO: soft triple loss optimizer lr 조정하기
         # DefaultPipeline에 Optimizer 추가 (for SoftTripleLoss)
-        optimizer_obj = load_object_by_config(self.flow_cfg['optim'])
-        self.stl_optimizer = optimizer_obj(
-            self.soft_triple_loss.parameters(), lr=0.0001
-        )
-        
+        self.stl_optimizer = load_object_by_config(
+            self.flow_cfg['optim'], obj_key='name2'
+            )(
+                self.soft_triple_loss.parameters(),
+                **self.flow_cfg['optim']['name2']['hparams']
+            )
+
+        # DefaultPipeline에 Scheduler 추가 (for SoftTripleLoss)
+        if len(self.flow_cfg['scheduler'].keys()) > 2:
+            scheduler_obj = load_object_by_config(
+                self.flow_cfg['scheduler'], obj_key='name2'
+                )
+            
+            if self.flow_cfg['scheduler']['name2']['class'] == 'OneCycleLR':
+                self.stl_scheduler = scheduler_obj(
+                    self.stl_optimizer, steps_per_epoch=len(self.tr_loader),
+                    epochs=self.run_cfg['train']['hparams']['epochs'],
+                    **self.flow_cfg['scheduler']['name2']['hparams']
+                )
+            else:
+                self.stl_scheduler = scheduler_obj(
+                    self.stl_optimizer, **self.flow_cfg['scheduler']['name2']['hparams']
+                )
+
         return
     
-    # TODO: 삭제 고려
-    def build_for_TripletMarginLoss(self, ):
-        """TripletMarginLoss를 적용하기 위해 필요한 모듈을 추가로 빌드하는 함수
+    def build_for_ema(self, ):
+        """Exponential Moving Average를 적용하기 위해 필요한 모듈을 추가로 빌드하는 함수
         """
-        # optional step: miner 정의 및 생성
-        if self.flow_cfg['miner']['flag']:
-            miner_obj = load_object_by_config(self.flow_cfg['miner'])
-            self.miner = miner_obj(
-                **self.flow_cfg['miner']['name']['hparams']
-            )
-        
-        return
+        # hparams
+        alpha = 0.992 # 낮춰서도 해보기 or 여러 모델 동시에 돌려보기
+        self.ema_update_cycle = 1
+
+        self.ema_model = AveragedModel(
+            model=self.model, 
+            multi_avg_fn=get_ema_multi_avg_fn(decay=alpha),
+        )
+        self.ema_model.to(self.device)
 
     def train(self, epoch):
         self.model.train()
+        self.ema_model.train()
 
         tr_ce_loss = 0.0 # cross-entropy
         tr_st_loss = 0.0 # soft triple
@@ -78,7 +92,9 @@ class MetricLearningPipeline(DefaultPipeline):
         all_preds, all_probs, all_labels = [], [], []
         description = f"[Epoch {epoch + 1}/{self.run_cfg['train']['hparams']['epochs']}] Training"
 
-        for imgs, labels in tqdm(self.tr_loader, desc=description):
+        # for imgs, labels in tqdm(self.tr_loader, desc=description):
+        for step, data in enumerate(tqdm(self.tr_loader, desc=description), start=1):
+            imgs, labels = data
             self.optimizer.zero_grad()
             self.stl_optimizer.zero_grad()
 
@@ -91,12 +107,16 @@ class MetricLearningPipeline(DefaultPipeline):
             # soft triplet loss 계산
             st_loss = self.soft_triple_loss(embeddings, labels)
 
-            # TODO: 합산해서 backward해야하는지, 따로 backward해야하는지 확인
-            loss = ce_loss + STL_ALPHA * st_loss
+            # total loss 계산 및 backward
+            loss = ce_loss + self.stl_alpha * st_loss
             loss.backward()
 
             self.optimizer.step()
             self.stl_optimizer.step()
+
+            # ema update
+            if (step % self.ema_update_cycle) == 0:
+                self.ema_model.update_parameters(self.model)
 
             tr_ce_loss += ce_loss.item()
             tr_st_loss += st_loss.item()
@@ -104,21 +124,22 @@ class MetricLearningPipeline(DefaultPipeline):
             _, preds = torch.max(outputs, dim=1)
             probs = F.softmax(outputs, dim=1)
 
-            probs = probs / probs.sum(dim=1, keepdims=True)
-            probs = np.clip(probs.detach().cpu().numpy(), 1e-15, 1 - 1e-15)
-
             all_preds.extend(preds.detach().cpu().numpy())
-            all_probs.extend(probs)
+            all_probs.extend(probs.detach().cpu().numpy())
             all_labels.extend(labels.detach().cpu().numpy())
 
             # TODO: step마다 scheduling하는 스케줄러 종류 추가하기
             if self.flow_cfg['scheduler']['flag'] and \
                 self.flow_cfg['scheduler']['name']['class'] == 'OneCycleLR':
                 self.scheduler.step()
+
+            if len(self.flow_cfg['scheduler'].keys()) > 2 \
+                and self.flow_cfg['scheduler']['name2']['class'] == 'OneCycleLR':
+                self.stl_scheduler.step()
         
         # TODO; metric cfg에 따라 계산 && logging하도록 수정
-        avg_tr_ce_loss = ce_loss / len(self.tr_loader)
-        avg_tr_st_loss = st_loss / len(self.tr_loader)
+        avg_tr_ce_loss = tr_ce_loss / len(self.tr_loader)
+        avg_tr_st_loss = tr_st_loss / len(self.tr_loader)
         tr_acc = cal_accuracy(all_preds, all_labels)
         tr_logloss = cal_logloss(all_probs, all_labels, self.cls_names)
 
@@ -134,6 +155,7 @@ class MetricLearningPipeline(DefaultPipeline):
 
     def validation(self, epoch):
         self.model.eval()
+        self.ema_model.eval()
 
         val_ce_loss = 0.0
         val_st_loss = 0.0
@@ -144,13 +166,13 @@ class MetricLearningPipeline(DefaultPipeline):
         with torch.no_grad():
             for imgs, labels in tqdm(self.val_loader, desc=description):
                 imgs, labels = imgs.to(self.device), labels.to(self.device)
-                embeddings, outputs = self.model(imgs)
+                embeddings, outputs = self.ema_model(imgs)
 
                 ce_loss = self.criterion(outputs, labels)
                 st_loss = self.soft_triple_loss(embeddings, labels)
 
-                val_ce_loss = ce_loss.item()
-                val_st_loss = st_loss.item()
+                val_ce_loss += ce_loss.item()
+                val_st_loss += st_loss.item()
 
                 _, preds = torch.max(outputs, dim=1)
                 probs = F.softmax(outputs, dim=1)
@@ -177,8 +199,6 @@ class MetricLearningPipeline(DefaultPipeline):
 
         return avg_val_ce_loss, avg_val_st_loss, val_acc, val_logloss
     
-    # TODO: 나중에 inference.py로 분리하는 것 고려해보기
-    # TODO: inference only >> pipe_name 주의하기
     def inference(self, model_name):
         print("<<< Inference >>>")
 
@@ -202,17 +222,20 @@ class MetricLearningPipeline(DefaultPipeline):
             self.flow_cfg['model']['classifier'],
             **self.flow_cfg['model']['architecture']['name']['hparams']
         )
-        model.load_state_dict(torch.load(
-            os.path.join(self.save_cfg['model_dir'], 
-                         self.pipe_name + '.pth' if not model_name else model_name + '.pth'), 
-                         map_location=self.device))
+        model.load_state_dict(
+            torch.load(os.path.join(
+                self.save_cfg['model_dir'], self.pipe_name + '.pth' if not model_name else model_name + '.pth'
+                ))
+            )
         model.to(self.device)
+
+        # update bn
+        update_bn(self.tr_loader, model, self.device)
 
         # 추론
         model.eval()
         results = []
 
-        # TODO: SoftTripleLoss로 추론해보기 또는 분류기와 합쳐보기
         with torch.no_grad():
             for imgs in tqdm(tt_loader, desc="Inference"):
                 imgs = imgs.to(self.device)
@@ -232,7 +255,7 @@ class MetricLearningPipeline(DefaultPipeline):
             pred_df,
             self.flow_cfg['dataset']['name']['hparams']['root_dir'],
             self.save_cfg['submission_dir'],
-            self.pipe_name + 'csv' if not model_name else model_name + '.csv',
+            self.pipe_name + '.csv' if not model_name else model_name + '.csv',
         )
     
     def run(self, ):
@@ -278,22 +301,27 @@ class MetricLearningPipeline(DefaultPipeline):
                     if self.run_cfg['validation']['flag']:
                         if val_logloss < best_logloss:
                             best_logloss = val_logloss
-                            torch.save(self.model.state_dict(), model_path)
+                            torch.save(self.ema_model.module.state_dict(), model_path)
                             print(f"Best model saved at epoch {epoch + 1} (logloss: {val_logloss:.4f})")
 
                     else:
                         if epoch + 1 == self.run_cfg['train']['hparams']['epochs']:
-                            torch.save(self.model.state_dict(), model_path)
+                            torch.save(self.ema_model.module.state_dict(), model_path)
                             print(f"Fully trained model saved at epoch {epoch + 1}")
 
                 # scheduling
                 if self.flow_cfg['scheduler']['flag'] and \
                     self.flow_cfg['scheduler']['name']['class'] != 'OneCycleLR': # TODO: 예외 스케줄러 종류 추가
                     self.scheduler.step()
+                
+                # stl optimizer scheduling
+                if len(self.flow_cfg['scheduler'].keys()) > 2 \
+                    and self.flow_cfg['scheduler']['name2']['class'] != 'OneCycleLR':
+                    self.stl_scheduler.step()
 
         # inference
         if self.run_cfg['inference']['flag']:
-            self.inference()
+            self.inference(**self.run_cfg['inference']['hparams'])
         
         return
     

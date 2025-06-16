@@ -23,6 +23,9 @@ class MLPClassifier(nn.Module):
             if dropout_ratio > 0.0:
                 modules.append(nn.Dropout(p=dropout_ratio))
 
+            # activation
+            modules.append(nn.ReLU())
+
             in_features = out_features
         
         # last layer

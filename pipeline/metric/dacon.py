@@ -12,11 +12,14 @@ def cal_accuracy(preds, targets):
 
 
 def cal_logloss(pred_probs, targets, labels):
-    return log_loss(
-        y_true=targets,
-        y_pred=pred_probs,
-        labels=list(range(len(labels)))
-    )
+    try:
+        return log_loss(
+            y_true=targets,
+            y_pred=pred_probs,
+            labels=list(range(len(labels)))
+        )
+    except ValueError: # NaN error handling
+        return 1.0
 
 
 def multiclass_log_loss(answer_df: pd.DataFrame, submission_df: pd.DataFrame):

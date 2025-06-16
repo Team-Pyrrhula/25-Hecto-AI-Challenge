@@ -30,4 +30,4 @@ class GoogleVitTransforms:
 
     def test_aug(self, ):
         return self.processor
-
+    

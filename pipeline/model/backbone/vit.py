@@ -1,5 +1,5 @@
 import torch.nn as nn
-from transformers import AutoModelForImageClassification
+from transformers import AutoModelForImageClassification, ViTForImageClassification
 
 
 class VisionTransformer(nn.Module):
@@ -16,3 +16,18 @@ class VisionTransformer(nn.Module):
         x = self.head(x)
 
         return x
+    
+
+class GoogleViT(nn.Module):
+    def __init__(self, model_name):
+        super(GoogleViT, self).__init__()
+        model = ViTForImageClassification.from_pretrained(model_name)
+
+        # set embedding_dim
+        self.embedding_dim = model.classifier.in_features
+
+        # set backbone
+        self.backbone = model.vit
+
+    def forward(self, x):
+        return self.backbone(x).last_hidden_state[:, 0, :]
